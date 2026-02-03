@@ -1,0 +1,29 @@
+# Flutter/Dart
+.dart_tool/
+.packages
+build/
+*.iml
+.flutter-plugins
+.flutter-plugins-dependencies
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/key.properties
+*.jks
+*.keystore
+
+# Rust
+native/core/target/
+**/*.rs.bk
+rust/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Catatan: assets/intercity/*.json DIKOMIT (data jadwal, bukan rahasia)
+
+# IDE
+.idea/
