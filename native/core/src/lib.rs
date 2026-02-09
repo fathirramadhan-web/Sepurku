@@ -91,6 +91,8 @@ struct Service {
     #[serde(default)]
     path: Vec<[f64; 2]>,
     #[serde(default)]
+    track: Option<String>,
+    #[serde(default)]
     until: String,
 }
 
@@ -385,6 +387,152 @@ fn train_position(args: &Value) -> Result<Value, String> {
     }
 }
 
+/// Papan keberangkatan dari satu stasiun setelah menit tertentu.
+/// Menggabungkan semua run yang berhenti di stasiun itu.
+fn departures(args: &Value) -> Result<Value, String> {
+    let t = table()?;
+    let code = args["station"].as_str().ok_or("args.station wajib")?.to_uppercase();
+    let from_min = args["fromMinuteOfDay"].as_i64().unwrap_or(0);
+    let limit = args["limit"].as_u64().unwrap_or(20) as usize;
+    let mut out = Vec::new();
+    for s in &t.services {
+        for r in &s.runs {
+            let Some(idx) = r.stops.iter().position(|x| x.c == code) else { continue };
+            if idx + 1 >= r.stops.len() {
+                continue; // terminus, tidak ada keberangkatan lanjutan
+            }
+            let dep = r.stops[idx].dep;
+            if dep < from_min {
+                continue;
+            }
+            let dest = r.stops.last().map(|x| x.c.clone()).unwrap_or_default();
+            let dest_name = t.stations.get(&dest).map(|x| x.n.clone()).unwrap_or_default();
+            let arr = r.stops.last().map(|x| x.arr).unwrap_or(dep);
+            let dur = if arr >= dep { arr - dep } else { arr + 1440 - dep };
+            out.push(json!({
+                "service": s.id, "name": s.name, "ka": r.ka,
+                "tier": s.tier, "classes": s.classes,
+                "region": s.region, "fakultatif": r.fakultatif,
+                "departure": hhmm(dep), "destination": dest,
+                "destinationName": dest_name,
+                "arrival": hhmm(arr), "durationMin": dur
+            }));
+        }
+    }
+    out.sort_by(|a, b| {
+        a["departure"].as_str().unwrap_or("").cmp(b["departure"].as_str().unwrap_or(""))
+    });
+    let total = out.len();
+    out.truncate(limit);
+    Ok(json!({"station": code, "items": out, "total": total}))
+}
+
+/// Rencana perjalanan: satu kereta langsung, atau satu sambungan (2 leg).
+fn plan_trip(args: &Value) -> Result<Value, String> {
+    let t = table()?;
+    let from = args["from"].as_str().ok_or("args.from wajib")?.to_uppercase();
+    let to = args["to"].as_str().ok_or("args.to wajib")?.to_uppercase();
+    let after = args["afterMinuteOfDay"].as_i64().unwrap_or(0);
+    let max_wait = args["maxTransferMin"].as_i64().unwrap_or(180);
+    let limit = args["limit"].as_u64().unwrap_or(10) as usize;
+    if from == to {
+        return Err("stasiun asal dan tujuan sama".to_string());
+    }
+
+    // leg(dari, ke, setelah) -> daftar kandidat berangkat
+    let legs = |a: &str, b: &str, after: i64| -> Vec<Value> {
+        let mut v = Vec::new();
+        for s in &t.services {
+            for r in &s.runs {
+                let Some(i) = r.stops.iter().position(|x| x.c == a) else { continue };
+                let Some(j) = r.stops.iter().position(|x| x.c == b) else { continue };
+                if i >= j { continue; }
+                let dep = r.stops[i].dep;
+                if dep < after { continue; }
+                let arr = r.stops[j].arr;
+                v.push(json!({
+                    "service": s.id, "name": s.name, "ka": r.ka,
+                    "classes": s.classes, "tier": s.tier,
+                    "from": a, "to": b,
+                    "depMin": dep, "arrMin": arr,
+                    "departure": hhmm(dep), "arrival": hhmm(arr),
+                    "durationMin": if arr >= dep { arr - dep } else { arr + 1440 - dep }
+                }));
+            }
+        }
+        v.sort_by_key(|x| x["depMin"].as_i64().unwrap_or(0));
+        v
+    };
+
+    let direct = legs(&from, &to, after);
+    if !direct.is_empty() {
+        let total = direct.len();
+        let mut items = direct;
+        items.truncate(limit);
+        return Ok(json!({"type": "langsung", "items": items, "total": total}));
+    }
+
+    // satu sambungan: from -> X -> to
+    let mut transfers: Vec<Value> = Vec::new();
+    // kumpulkan semua stasiun yang bisa dicapai langsung dari `from` (calon hub)
+    let mut reachable: Vec<String> = Vec::new();
+    for s in &t.services {
+        for r in &s.runs {
+            let Some(i) = r.stops.iter().position(|x| x.c == from) else { continue };
+            for st in r.stops.iter().skip(i + 1) {
+                reachable.push(st.c.clone());
+            }
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    for hub in reachable {
+        if !seen.insert(hub.clone()) { continue; }
+        if hub == to || hub == from { continue; }
+        let firsts = legs(&from, &hub, after);
+        if firsts.is_empty() { continue; }
+        for f in &firsts {
+            let arrive = f["arrMin"].as_i64().unwrap_or(0);
+            let seconds = legs(&hub, &to, arrive);
+            for sc in &seconds {
+                let dep2 = sc["depMin"].as_i64().unwrap_or(0);
+                let wait = if dep2 >= arrive { dep2 - arrive } else { dep2 + 1440 - arrive };
+                if wait > max_wait { continue; }
+                transfers.push(json!({
+                    "type": "sambungan",
+                    "hub": hub,
+                    "hubName": t.stations.get(&hub).map(|x| x.n.clone()).unwrap_or_default(),
+                    "transferWaitMin": wait,
+                    "totalMin": (sc["arrMin"].as_i64().unwrap_or(0) - f["depMin"].as_i64().unwrap_or(0)).rem_euclid(1440),
+                    "legs": [f, sc]
+                }));
+            }
+        }
+        if transfers.len() > 200 { break; }
+    }
+    transfers.sort_by_key(|x| x["totalMin"].as_i64().unwrap_or(i64::MAX));
+    let total = transfers.len();
+    transfers.truncate(limit);
+    Ok(json!({"type": "sambungan", "items": transfers, "total": total}))
+}
+
+/// Geometri jalur layanan untuk digambar di peta.
+fn service_geometry(args: &Value) -> Result<Value, String> {
+    let t = table()?;
+    let id = args["id"].as_str().ok_or("args.id wajib")?;
+    let s = t.services.iter().find(|x| x.id == id)
+        .ok_or_else(|| format!("layanan '{id}' tidak ditemukan"))?;
+    let pts: Vec<Value> = s.path.iter().map(|p| json!([p[0], p[1]])).collect();
+    let stops: Vec<Value> = s.stops.iter().filter_map(|st| {
+        t.stations.get(&st.c).map(|x| json!({
+            "code": st.c, "name": x.n, "lat": x.la, "lon": x.lo, "km": st.km
+        }))
+    }).collect();
+    Ok(json!({
+        "id": s.id, "name": s.name, "region": s.region,
+        "track": s.track, "points": pts, "stops": stops
+    }))
+}
+
 fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
     match op {
         "load" => load(args),
@@ -394,6 +542,9 @@ fn dispatch(op: &str, args: &Value) -> Result<Value, String> {
         "serviceDetail" => service_detail(args),
         "nearestStations" => nearest_stations(args),
         "trainPosition" => train_position(args),
+        "departures" => departures(args),
+        "planTrip" => plan_trip(args),
+        "servicePath" => service_geometry(args),
         _ => Err(format!("operasi '{op}' tidak dikenal")),
     }
 }
@@ -480,5 +631,29 @@ mod tests {
         let p = train_position(&json!({"id":"cakrabuana","minuteOfDay":595})).unwrap();
         assert_eq!(p["state"], "berjalan");
         assert!((p["progress"].as_f64().unwrap() - 0.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn departures_and_plan() {
+        TABLE.set(Mutex::new(fixture())).ok();
+        let d = departures(&json!({"station":"gmr","fromMinuteOfDay":0,"limit":10})).unwrap();
+        assert_eq!(d["total"], 1);
+        assert_eq!(d["items"][0]["departure"], "08:00");
+        assert_eq!(d["items"][0]["destination"], "PWT");
+        // langsung
+        let p = plan_trip(&json!({"from":"GMR","to":"PWT","afterMinuteOfDay":0})).unwrap();
+        assert_eq!(p["type"], "langsung");
+        assert_eq!(p["total"], 1);
+        // sambungan ke stasiun tanpa rute langsung -> error sama
+        let same = plan_trip(&json!({"from":"GMR","to":"GMR"}));
+        assert!(same.is_err());
+    }
+
+    #[test]
+    fn service_path() {
+        TABLE.set(Mutex::new(fixture())).ok();
+        let sp = service_geometry(&json!({"id":"cakrabuana"})).unwrap();
+        assert_eq!(sp["id"], "cakrabuana");
+        assert_eq!(sp["stops"].as_array().unwrap().len(), 2);
     }
 }
