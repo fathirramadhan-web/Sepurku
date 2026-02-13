@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../core/tk_core.dart';
 
@@ -88,7 +87,11 @@ class _RoutePainter extends CustomPainter {
     for (var i = 0; i < points.length; i++) {
       final px = x((points[i][lonFirst] as num).toDouble());
       final py = y((points[i][0] as num).toDouble());
-      if (i == 0) path.moveTo(px, py); else path.lineTo(px, py);
+      if (i == 0) {
+        path.moveTo(px, py);
+      } else {
+        path.lineTo(px, py);
+      }
     }
     canvas.drawPath(path, Paint()
       ..color = const Color(0xFF007A7C)

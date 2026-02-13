@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'core/tk_core.dart';
+import 'pages/departures_page.dart';
+import 'pages/plan_trip_page.dart';
+import 'pages/service_detail_page.dart';
+import 'pages/service_map_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +31,57 @@ class SepurkuApp extends StatelessWidget {
     return MaterialApp(
       title: 'Sepurku',
       theme: ThemeData(useMaterial3: true, colorSchemeSeed: const Color(0xFF007A7C)),
-      home: const RouteSearchPage(),
+      home: const HomePage(),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  String _header = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final s = TkCore.instance().call('stats', {});
+    _header = 'GAPEKA ${s['validFrom']} • ${s['stations']} stasiun • ${s['services']} layanan • ${s['runs']} KA';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Sepurku'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(32),
+            child: Column(children: [
+              Text(_header, style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 4),
+              const TabBar(isScrollable: true, tabs: [
+                Tab(text: 'Cari Rute'),
+                Tab(text: 'Rencana'),
+                Tab(text: 'Keberangkatan'),
+                Tab(text: 'Detail'),
+                Tab(text: 'Peta'),
+              ]),
+            ]),
+          ),
+        ),
+        body: const TabBarView(children: [
+          RouteSearchPage(),
+          PlanTripPage(),
+          DeparturesPage(),
+          ServiceDetailPage(),
+          ServiceMapPage(),
+        ]),
+      ),
     );
   }
 }
@@ -40,7 +94,7 @@ class RouteSearchPage extends StatefulWidget {
 
 class _RouteSearchPageState extends State<RouteSearchPage> {
   final _from = TextEditingController(text: 'GMR');
-  final _to = TextEditingController(text: 'PWT');
+  final _to = TextEditingController(text: 'BD');
   List<Map<String, dynamic>> _routes = [];
   String _status = '';
 
@@ -56,50 +110,47 @@ class _RouteSearchPageState extends State<RouteSearchPage> {
         _status = '${res['total']} rute ditemukan';
       });
     } on TkCoreError catch (e) {
-      setState(() => _status = 'Gagal: ${e.message}');
+      setState(() => _status = e.message);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sepurku')),
-      body: Column(
-        children: [
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Expanded(child: TextField(controller: _from, decoration: const InputDecoration(labelText: 'Dari', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            Expanded(child: TextField(controller: _to, decoration: const InputDecoration(labelText: 'Ke', border: OutlineInputBorder()))),
+            const SizedBox(width: 8),
+            FilledButton(onPressed: _search, child: const Text('Cari')),
+          ]),
+        ),
+        if (_status.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(children: [
-              Expanded(child: TextField(controller: _from, decoration: const InputDecoration(labelText: 'Dari', border: OutlineInputBorder()))),
-              const SizedBox(width: 8),
-              Expanded(child: TextField(controller: _to, decoration: const InputDecoration(labelText: 'Ke', border: OutlineInputBorder()))),
-              const SizedBox(width: 8),
-              FilledButton(onPressed: _search, child: const Text('Cari')),
-            ]),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(alignment: Alignment.centerLeft, child: Text(_status)),
           ),
-          if (_status.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Align(alignment: Alignment.centerLeft, child: Text(_status)),
-            ),
-          Expanded(
-            child: ListView.builder(
-              itemCount: _routes.length,
-              itemBuilder: (_, i) {
-                final r = _routes[i];
-                final dep = r['departure'] as String? ?? '--:--';
-                final arr = r['arrival'] as String? ?? '--:--';
-                final dur = r['durationMin'] as int;
-                final sched = r['scheduleAvailable'] == true;
-                return ListTile(
-                  title: Text('${r['name']}'),
-                  subtitle: Text('$dep → $arr • ${dur ~/ 60}j ${dur % 60}m${sched ? '' : ' (tanpa jam)'}'),
-                  trailing: Text(r['tier']?.toString() ?? ''),
-                );
-              },
-            ),
+        Expanded(
+          child: ListView.builder(
+            itemCount: _routes.length,
+            itemBuilder: (_, i) {
+              final r = _routes[i];
+              final dep = r['departure'] as String? ?? '--:--';
+              final arr = r['arrival'] as String? ?? '--:--';
+              final dur = r['durationMin'] as int;
+              final sched = r['scheduleAvailable'] == true;
+              return ListTile(
+                title: Text('${r['name']}'),
+                subtitle: Text('$dep → $arr • ${dur ~/ 60}j ${dur % 60}m${sched ? '' : ' (tanpa jam)'}'),
+                trailing: Text(r['tier']?.toString() ?? ''),
+              );
+            },
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
