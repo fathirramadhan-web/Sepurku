@@ -25,25 +25,25 @@ flutter analyze
 - `stats` — ringkasan data.
 - `searchStations` — args `{q, limit}`.
 - `searchRoutes` — args `{from, to, limit}`. Mengembalikan `scheduleAvailable`: true jika ada jam absolut dari `runs[]`; false jika hanya durasi relatif dari `stops[].m`.
+- `planTrip` — args `{from, to, afterMinuteOfDay, maxTransferMin, limit}`. Langsung atau 1 sambungan via hub.
+- `departures` — args `{station, fromMinuteOfDay, limit}`. Papan keberangkatan.
 - `serviceDetail` — args `{id}`. Berisi perhentian + jadwal tiap run.
+- `servicePath` — args `{id}`. Polyline + perhentian untuk peta.
 - `nearestStations` — args `{lat, lon, limit, maxMeters}` (Haversine).
 - `trainPosition` — args `{id, minuteOfDay}`. Posisi antar stasiun berbasis run.
 
-## Cross-compile Android (belum dilakukan)
-Butuh Android NDK 27+. Setelah NDK tersedia:
+## UI Flutter (sudah dibangun)
+5 tab di `lib/`:
+1. Cari Rute — `searchRoutes`
+2. Rencana — `planTrip` (langsung + sambungan)
+3. Keberangkatan — `departures`
+4. Detail — `serviceDetail` + `trainPosition`
+5. Peta — `servicePath` (CustomPainter, tanpa dependensi peta eksternal)
+
+## Cross-compile Android (skrip siap)
+Setelah NDK 27 terpasang di `ANDROID_NDK_HOME`:
 ```
 rustup target add aarch64-linux-android
-# set ANDROID_NDK_HOME / CC_aarch64_linux_android / AR_aarch64_linux_android
-cargo build --release --target aarch64-linux-android
-cp target/aarch64-linux-android/release/libsepurku_core.so \
-   android/app/src/main/jniLibs/arm64-v8a/libsepurku_core.so
+build-android-arm64.bat     # dari root repo
 flutter build apk --release
 ```
-
-## Fitur asli yang masih perlu di-rekonstruksi (UI Flutter)
-Dari string pool APK: TripSearch, TripRailTimeline, IntercityMap, TripRecap, TripComplete,
-StationDetail, Favorite, Forum, Report, Alarm, Profile, Auth (Supabase), deep link
-`sepurku://`, plus native Android: 4 AppWidget + ActiveTripLocationService +
-ActivityTransitionReceiver (MethodChannel ke Dart).
-
-Status: core Rust jalan & terverifikasi dengan data nyata. UI masih scaffold pencarian rute.
