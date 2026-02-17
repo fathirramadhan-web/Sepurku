@@ -8,6 +8,7 @@ import 'pages/plan_trip_page.dart';
 import 'pages/service_detail_page.dart';
 import 'pages/service_map_page.dart';
 import 'pages/favorites_page.dart';
+import 'pages/station_search_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
