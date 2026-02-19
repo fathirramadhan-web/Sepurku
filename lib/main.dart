@@ -9,6 +9,8 @@ import 'pages/service_detail_page.dart';
 import 'pages/service_map_page.dart';
 import 'pages/favorites_page.dart';
 import 'pages/station_search_page.dart';
+import 'pages/info_page.dart';
+import 'pages/alarm_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -57,7 +59,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 6,
+      length: 9,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Sepurku'),
@@ -73,6 +75,9 @@ class _HomePageState extends State<HomePage> {
                 Tab(text: 'Detail'),
                 Tab(text: 'Peta'),
                 Tab(text: 'Favorit'),
+                Tab(text: 'Stasiun'),
+                Tab(text: 'Alarm'),
+                Tab(text: 'Info'),
               ]),
             ]),
           ),
@@ -84,6 +89,9 @@ class _HomePageState extends State<HomePage> {
           ServiceDetailPage(),
           ServiceMapPage(),
           FavoritesPage(),
+          StationSearchPage(),
+          AlarmPage(),
+          InfoPage(),
         ]),
       ),
     );
