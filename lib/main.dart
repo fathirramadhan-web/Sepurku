@@ -11,6 +11,7 @@ import 'pages/favorites_page.dart';
 import 'pages/station_search_page.dart';
 import 'pages/info_page.dart';
 import 'pages/alarm_page.dart';
+import 'package:app_links/app_links.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,12 +49,30 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   String _header = '';
+  final _appLinks = AppLinks();
+  String? _deepLink;
 
   @override
   void initState() {
     super.initState();
     final s = TkCore.instance().call('stats', {});
     _header = 'GAPEKA ${s['validFrom']} • ${s['stations']} stasiun • ${s['services']} layanan • ${s['runs']} KA';
+    _initDeepLinks();
+  }
+
+  /// Deep link sepurku://app/... (mis. account/reset-password dari email).
+  Future<void> _initDeepLinks() async {
+    try {
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null && mounted) {
+        setState(() => _deepLink = initial.toString());
+      }
+      _appLinks.uriLinkStream.listen((uri) {
+        if (mounted) setState(() => _deepLink = uri.toString());
+      });
+    } catch (_) {
+      // Platform tanpa dukungan deep link: abaikan.
+    }
   }
 
   @override
@@ -82,16 +101,30 @@ class _HomePageState extends State<HomePage> {
             ]),
           ),
         ),
-        body: const TabBarView(children: [
-          RouteSearchPage(),
-          PlanTripPage(),
-          DeparturesPage(),
-          ServiceDetailPage(),
-          ServiceMapPage(),
-          FavoritesPage(),
-          StationSearchPage(),
-          AlarmPage(),
-          InfoPage(),
+        body: Column(children: [
+          if (_deepLink != null)
+            Material(
+              color: Colors.amber.shade100,
+              child: ListTile(
+                dense: true,
+                leading: const Icon(Icons.link, size: 18),
+                title: Text('Tautan: $_deepLink', style: const TextStyle(fontSize: 12)),
+                trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _deepLink = null)),
+              ),
+            ),
+          Expanded(child: const TabBarView(children: [
+            RouteSearchPage(),
+            PlanTripPage(),
+            DeparturesPage(),
+            ServiceDetailPage(),
+            ServiceMapPage(),
+            FavoritesPage(),
+            StationSearchPage(),
+            AlarmPage(),
+            InfoPage(),
+          ])),
         ]),
       ),
     );
