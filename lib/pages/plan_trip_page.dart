@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../core/tk_core.dart';
 
 class PlanTripPage extends StatefulWidget {
@@ -40,6 +41,26 @@ class _PlanTripPageState extends State<PlanTripPage> {
     }
   }
 
+  /// Bagikan ringkasan opsi perjalanan sebagai teks.
+  void _share(int index) {
+    final items = (_result['items'] as List).cast<Map<String, dynamic>>();
+    if (index >= items.length) return;
+    final x = items[index];
+    final buf = StringBuffer('Sepurku — ${_from.text.trim()} → ${_to.text.trim()}\n');
+    if (_result['type'] == 'langsung') {
+      buf.writeln('${x['name']} (KA ${x['ka']})');
+      buf.writeln('Berangkat ${x['departure']}, tiba ${x['arrival']}');
+      buf.writeln('Durasi ${x['durationMin']} menit • ${(x['classes'] as List).join(', ')}');
+    } else {
+      buf.writeln('Sambungan via ${x['hubName']}, tunggu ${x['transferWaitMin']} menit');
+      for (final l in (x['legs'] as List).cast<Map<String, dynamic>>()) {
+        buf.writeln('- ${l['name']} (KA ${l['ka']}): ${l['departure']} → ${l['arrival']} (${l['from']}→${l['to']})');
+      }
+      buf.writeln('Total ${x['totalMin']} menit');
+    }
+    Share.share(buf.toString());
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(children: [
@@ -65,6 +86,10 @@ class _PlanTripPageState extends State<PlanTripPage> {
                     leading: CircleAvatar(child: Text('${i + 1}')),
                     title: Text('${x['departure']} → ${x['arrival']} • ${x['name']}'),
                     subtitle: Text('KA ${x['ka']} • ${x['durationMin']} menit • ${(x['classes'] as List).join(', ')}'),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.share_outlined, size: 20),
+                      onPressed: () => _share(i),
+                    ),
                   );
                 }
                 final legs = (x['legs'] as List).cast<Map<String, dynamic>>();
@@ -72,6 +97,10 @@ class _PlanTripPageState extends State<PlanTripPage> {
                   leading: CircleAvatar(child: Text('${i + 1}')),
                   title: Text('Via ${x['hubName']} (${x['hub']}) • ${x['totalMin']} menit'),
                   subtitle: Text('Tunggu ${x['transferWaitMin']} menit'),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.share_outlined, size: 20),
+                    onPressed: () => _share(i),
+                  ),
                   children: legs.map((l) => ListTile(
                     title: Text('${l['departure']} → ${l['arrival']} ${l['name']}'),
                     subtitle: Text('${l['from']} → ${l['to']} • KA ${l['ka']}'),
