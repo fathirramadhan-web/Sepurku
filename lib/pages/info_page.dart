@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/tk_core.dart';
 
 /// Status layanan + info/privasi (dari metadata APK asli).
@@ -21,11 +20,6 @@ class _InfoPageState extends State<InfoPage> {
     PackageInfo.fromPlatform().then((p) {
       if (mounted) setState(() => _version = p.version);
     });
-  }
-
-  Future<void> _open(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   @override
@@ -53,22 +47,6 @@ class _InfoPageState extends State<InfoPage> {
         subtitle: Text('${regions['jawa'] ?? '-'} / ${regions['sumatra'] ?? '-'}'),
       ),
       const Divider(),
-      ListTile(
-        leading: const Icon(Icons.privacy_tip_outlined),
-        title: const Text('Kebijakan privasi'),
-        onTap: () => _open('https://sepurku.web.id/privacy'),
-      ),
-      ListTile(
-        leading: const Icon(Icons.delete_outline),
-        title: const Text('Hapus akun'),
-        subtitle: const Text('Buka sepurku.web.id/delete-account'),
-        onTap: () => _open('https://sepurku.web.id/delete-account'),
-      ),
-      ListTile(
-        leading: const Icon(Icons.support_agent),
-        title: const Text('Lapor / dukungan'),
-        subtitle: const Text('support@sepurku.web.id'),
-      ),
       const Padding(
         padding: EdgeInsets.all(16),
         child: Text('Jadwal bersumber GAPEKA 2026 DJKA. Waktu absolut tersedia pada layanan yang punya runs; '

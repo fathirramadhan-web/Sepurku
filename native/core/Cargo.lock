@@ -39,6 +39,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "sepurku_core"
+version = "0.1.0"
+dependencies = [
+ "once_cell",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.229"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -90,15 +99,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
-]
-
-[[package]]
-name = "sepurku_core"
-version = "0.1.0"
-dependencies = [
- "once_cell",
- "serde",
- "serde_json",
 ]
 
 [[package]]
