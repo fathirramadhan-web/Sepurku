@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Sepurku</string>
     <string name="widget_next_departure_desc">Keberangkatan kereta berikutnya dari stasiun favorit</string>
+    <string name="widget_active_trip_desc">Perjalanan yang sedang berlangsung</string>
+    <string name="widget_daily_route_desc">Rute kereta harian</string>
+    <string name="widget_service_status_desc">Status layanan KAI</string>
 </resources>

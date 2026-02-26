@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/tk_core.dart';
+import '../core/widget_bridge.dart';
 
 /// Papan keberangkatan satu stasiun.
 class DeparturesPage extends StatefulWidget {
@@ -51,9 +52,29 @@ class _DeparturesPageState extends State<DeparturesPage> {
             leading: Text(x['departure'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
             title: Text('KA ${x['ka']} • ${x['name']}'),
             subtitle: Text('ke ${x['destinationName']} • tiba ${x['arrival']} • ${x['durationMin']} menit'),
+            trailing: IconButton(
+              icon: const Icon(Icons.widgets_outlined, size: 20),
+              tooltip: 'Kirim ke widget',
+              onPressed: () => _sendToWidget(x),
+            ),
           );
         },
       )),
     ]);
+  }
+
+  /// Tulis keberangkatan pertama ke widget berikutnya.
+  void _sendToWidget(Map<String, dynamic> x) {
+    final departure = x['departure'] as String? ?? '--:--';
+    final ka = x['ka'] ?? '';
+    final name = x['name'] ?? '';
+    WidgetBridge.instance.update(
+      widgetId: 'next_departure',
+      title: 'KA $ka • $name',
+      subtitle: '$departure dari ${_station.text.trim().toUpperCase()}',
+    );
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      const SnackBar(content: Text('Kirim ke widget keberangkatan')),
+    );
   }
 }
