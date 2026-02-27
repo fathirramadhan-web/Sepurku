@@ -56,3 +56,10 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FusedLocationProviderClient dipakai ActiveTripLocationService.
+    // Versi geolocator plugin juga membawa ini, tapi deklarasi eksplisit
+    // menjaga kompilasi Kotlin menselaraskan API.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
+}

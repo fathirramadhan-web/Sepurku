@@ -6,11 +6,24 @@ import android.content.Context
 import android.widget.RemoteViews
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "id.sepurku.sepurku/core"
+        private const val LOCATION_CHANNEL = "id.sepurku.sepurku/location"
+        private var locationSink: EventChannel.EventSink? = null
+
+        /** Dipanggil ActiveTripLocationService tiap ada fix lokasi baru. */
+        fun emitLocation(lat: Double, lon: Double, accuracy: Float, speed: Float) {
+            locationSink?.success(
+                mapOf(
+                    "lat" to lat, "lon" to lon,
+                    "accuracy" to accuracy.toDouble(), "speed" to speed.toDouble()
+                )
+            )
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -33,6 +46,17 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // Stream posisi kereta saat perjalanan aktif.
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, LOCATION_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    locationSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    locationSink = null
+                }
+            })
     }
 
     /** Tulis data widget ke SharedPreferences lalu perbarui tampilan widget. */
