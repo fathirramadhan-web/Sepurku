@@ -13,7 +13,9 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "id.sepurku.sepurku/core"
         private const val LOCATION_CHANNEL = "id.sepurku.sepurku/location"
+        private const val ACTIVITY_CHANNEL = "id.sepurku.sepurku/activity"
         private var locationSink: EventChannel.EventSink? = null
+        private var activitySink: EventChannel.EventSink? = null
 
         /** Dipanggil ActiveTripLocationService tiap ada fix lokasi baru. */
         fun emitLocation(lat: Double, lon: Double, accuracy: Float, speed: Float) {
@@ -24,6 +26,14 @@ class MainActivity : FlutterActivity() {
                 )
             )
         }
+
+        /** Dipanggil ActivityTransitionReceiver saat naik/turun kendaraan. */
+        fun emitActivity(type: Int, isEnter: Boolean, confidence: Float = 100f) {
+            activitySink?.success(
+                mapOf("type" to type, "enter" to isEnter, "confidence" to confidence.toDouble())
+            )
+        }
+
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -55,6 +65,17 @@ class MainActivity : FlutterActivity() {
 
                 override fun onCancel(arguments: Any?) {
                     locationSink = null
+                }
+            })
+        // Stream transisi aktivitas (naik/turun kendaraan).
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, ACTIVITY_CHANNEL)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    activitySink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    activitySink = null
                 }
             })
     }
