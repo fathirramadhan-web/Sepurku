@@ -11,6 +11,7 @@ import 'pages/favorites_page.dart';
 import 'pages/station_search_page.dart';
 import 'pages/info_page.dart';
 import 'pages/alarm_page.dart';
+import 'pages/active_trip_page.dart';
 import 'package:app_links/app_links.dart';
 
 Future<void> main() async {
@@ -78,7 +79,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 9,
+      length: 10,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Sepurku'),
@@ -97,6 +98,7 @@ class _HomePageState extends State<HomePage> {
                 Tab(text: 'Stasiun'),
                 Tab(text: 'Alarm'),
                 Tab(text: 'Info'),
+                Tab(text: 'Aktif'),
               ]),
             ]),
           ),
@@ -124,6 +126,7 @@ class _HomePageState extends State<HomePage> {
             StationSearchPage(),
             AlarmPage(),
             InfoPage(),
+            ActiveTripPage(),
           ])),
         ]),
       ),

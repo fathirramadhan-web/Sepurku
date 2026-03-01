@@ -53,6 +53,16 @@ class MainActivity : FlutterActivity() {
                         updateWidget(widgetId, title, subtitle)
                         result.success(true)
                     }
+                    "startTripTracking" -> {
+                        ActiveTripLocationService.start(this)
+                        ActivityTransitionReceiver.register(this)
+                        result.success(true)
+                    }
+                    "stopTripTracking" -> {
+                        ActiveTripLocationService.stop(this)
+                        ActivityTransitionReceiver.unregister(this)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }
