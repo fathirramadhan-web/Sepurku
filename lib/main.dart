@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'core/tk_core.dart';
+import 'data/supabase_service.dart';
 import 'pages/departures_page.dart';
 import 'pages/plan_trip_page.dart';
 import 'pages/service_detail_page.dart';
@@ -12,6 +13,8 @@ import 'pages/station_search_page.dart';
 import 'pages/info_page.dart';
 import 'pages/alarm_page.dart';
 import 'pages/active_trip_page.dart';
+import 'pages/forum_page.dart';
+import 'pages/auth_page.dart';
 import 'package:app_links/app_links.dart';
 
 Future<void> main() async {
@@ -26,6 +29,9 @@ Future<void> main() async {
   }
   final load = tk.call('load', {'path': tablePath});
   debugPrint('GAPEKA load: $load');
+  // Supabase opsional: kalau .env tak ada, aplikasi tetap jalan offline.
+  await SupabaseService.instance.initialize();
+  debugPrint('Supabase configured: ${SupabaseService.instance.isConfigured}');
   runApp(const SepurkuApp());
 }
 
@@ -79,7 +85,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 10,
+      length: 12,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Sepurku'),
@@ -99,6 +105,8 @@ class _HomePageState extends State<HomePage> {
                 Tab(text: 'Alarm'),
                 Tab(text: 'Info'),
                 Tab(text: 'Aktif'),
+                Tab(text: 'Forum'),
+                Tab(text: 'Akun'),
               ]),
             ]),
           ),
@@ -127,6 +135,8 @@ class _HomePageState extends State<HomePage> {
             AlarmPage(),
             InfoPage(),
             ActiveTripPage(),
+            ForumPage(),
+            AuthPage(),
           ])),
         ]),
       ),

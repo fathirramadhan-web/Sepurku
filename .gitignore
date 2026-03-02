@@ -27,3 +27,6 @@ Thumbs.db
 
 # IDE
 .idea/
+
+# Supabase lokal (jangan di-commit)
+assets/env/.env
