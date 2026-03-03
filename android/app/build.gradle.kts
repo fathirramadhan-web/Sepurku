@@ -12,6 +12,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications butuh core library desugaring.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -62,4 +64,6 @@ dependencies {
     // Versi geolocator plugin juga membawa ini, tapi deklarasi eksplisit
     // menjaga kompilasi Kotlin menselaraskan API.
     implementation("com.google.android.gms:play-services-location:21.3.0")
+    // Core library desugaring untuk API DateTime modern (flutter_local_notifications).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/tk_core.dart';
+import '../services/alarm_service.dart';
 
 /// Reminder keberangkatan: simpan KA favorit + jam berangkat, hitung mundur.
 class AlarmPage extends StatefulWidget {
@@ -39,7 +40,7 @@ class _AlarmPageState extends State<AlarmPage> {
     );
   }
 
-  void _add() {
+  Future<void> _add() async {
     final ka = _ka.text.trim();
     if (ka.isEmpty) return;
     // cari jadwal KA dari core
@@ -58,13 +59,36 @@ class _AlarmPageState extends State<AlarmPage> {
     setState(() {
       _alarms.add({'ka': ka, 'station': _station.text.trim().toUpperCase(), 'departure': dep});
     });
-    _save();
+    await _save();
+    // Jadwalkan notifikasi reminder 10 menit sebelum berangkat.
+    if (dep.isNotEmpty) {
+      await AlarmService.instance.scheduleAlarm(
+        id: _alarms.length,
+        kaNumber: ka,
+        station: _station.text.trim().toUpperCase(),
+        departureTime: dep,
+        minutesBefore: 10,
+      );
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text('Alarm diset 10 menit sebelum berangkat ($dep)')),
+        );
+      }
+    }
     _ka.clear();
   }
 
   void _remove(int i) {
+    // Batalkan notifikasi terjadwal untuk alarm ini (id = index + 1).
+    AlarmService.instance.cancelAlarm(i + 1);
     setState(() => _alarms.removeAt(i));
     _save();
+  }
+
+  Future<void> _clearAllAlarms() async {
+    await AlarmService.instance.cancelAll();
+    setState(() => _alarms.clear());
+    await _save();
   }
 
   @override
@@ -80,6 +104,18 @@ class _AlarmPageState extends State<AlarmPage> {
           FilledButton(onPressed: _add, child: const Icon(Icons.add)),
         ]),
       ),
+      if (_alarms.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: _clearAllAlarms,
+              icon: const Icon(Icons.clear_all, size: 18),
+              label: const Text('Hapus semua alarm'),
+            ),
+          ),
+        ),
       Expanded(child: _alarms.isEmpty
           ? const Center(child: Text('Belum ada alarm. Tambah nomor KA + stasiun.'))
           : ListView.builder(
