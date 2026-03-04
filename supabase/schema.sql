@@ -197,10 +197,16 @@ create index idx_schedules_region on schedules(region);
 -- ROW LEVEL SECURITY
 -- ============================================================
 
--- profiles: semua bisa lihat, hanya pemilik yang bisa update
+-- profiles: HANYA pemilik yang bisa lihat baris lengkap (termasuk email via auth).
+-- Data publik (username, display_name) diekspos lewat view `public_profiles`.
 alter table profiles enable row level security;
-create policy "profiles_select_all" on profiles for select using (true);
+create policy "profiles_select_own" on profiles for select using (auth.uid() = id);
 create policy "profiles_update_own" on profiles for update using (auth.uid() = id);
+
+-- View aman: hanya kolom yang boleh dilihat publik, tanpa email/id sensitif.
+create or replace view public_profiles as
+select id, username, display_name from profiles;
+grant select on public_profiles to anon, authenticated;
 
 -- favorites: hanya pemilik
 alter table favorites enable row level security;
@@ -228,15 +234,23 @@ create policy "forum_replies_insert_auth" on forum_replies for insert with check
 create policy "forum_replies_update_own" on forum_replies for update using (auth.uid() = author_id);
 create policy "forum_replies_delete_own" on forum_replies for delete using (auth.uid() = author_id or is_admin());
 
--- reports: reporter bisa lihat miliknya, admin lihat semua
+-- reports: HANYA pemilik laporan yang bisa baca deskripsi penuh.
+-- Admin bisa baca semua. Anon/auth non-pemilik hanya melihat ringkasan
+-- (tanpa description) lewat view reports_summary.
 alter table reports enable row level security;
 create policy "reports_select_own_or_admin" on reports for select using (
-    auth.uid() = reporter_id or is_admin() or status in ('open', 'resolved')
+    auth.uid() = reporter_id or is_admin()
 );
 create policy "reports_insert_auth" on reports for insert with check (
-    auth.uid() = reporter_id or reporter_id is not null
+    auth.uid() = reporter_id
 );
 create policy "reports_update_admin" on reports for update using (is_admin());
+
+-- View ringkasan laporan (aman untuk publik, tanpa description).
+create or replace view reports_summary as
+select id, station_code, train_service_id, category, severity, status, created_at
+from reports;
+grant select on reports_summary to anon, authenticated;
 
 -- schedules: read-only untuk semua yang sudah auth (anon juga boleh)
 alter table schedules enable row level security;
