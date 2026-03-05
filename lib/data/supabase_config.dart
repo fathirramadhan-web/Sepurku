@@ -2,10 +2,13 @@
 /// Kalau file tidak ada atau kosong, [isConfigured] = false dan aplikasi
 /// otomatis memakai data offline (aset GAPEKA + SharedPreferences).
 class SupabaseConfig {
-  const SupabaseConfig._({required this.url, required this.anonKey});
+  const SupabaseConfig._({required this.url, required this.anonKey, this.sentryDsn = ''});
 
   final String url;
   final String anonKey;
+  final String sentryDsn;
+
+  bool get hasSentryDsn => sentryDsn.isNotEmpty && sentryDsn.startsWith('https://');
 
   /// Konfigurasi valid hanya kalau bukan placeholder dan key berbentuk JWT.
   bool get isConfigured =>
@@ -15,7 +18,7 @@ class SupabaseConfig {
       !anonKey.contains('your-anon-key') &&
       anonKey.split('.').length == 3;
 
-  static const empty = SupabaseConfig._(url: '', anonKey: '');
+  static const empty = SupabaseConfig._(url: '', anonKey: '', sentryDsn: '');
 
   /// Parse isi file .env sederhana (KEY=VALUE, baris # diabaikan).
   static SupabaseConfig parse(String content) {
@@ -37,6 +40,7 @@ class SupabaseConfig {
     return SupabaseConfig._(
       url: map['SUPABASE_URL'] ?? '',
       anonKey: map['SUPABASE_ANON_KEY'] ?? '',
+      sentryDsn: map['SENTRY_DSN'] ?? '',
     );
   }
 }

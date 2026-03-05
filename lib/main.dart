@@ -16,6 +16,7 @@ import 'pages/active_trip_page.dart';
 import 'pages/forum_page.dart';
 import 'pages/auth_page.dart';
 import 'package:app_links/app_links.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +33,20 @@ Future<void> main() async {
   // Supabase opsional: kalau .env tak ada, aplikasi tetap jalan offline.
   await SupabaseService.instance.initialize();
   debugPrint('Supabase configured: ${SupabaseService.instance.isConfigured}');
-  runApp(const SepurkuApp());
+
+  final dsn = SupabaseService.instance.config.sentryDsn;
+  if (dsn.isNotEmpty && dsn.startsWith('https://')) {
+    await SentryFlutter.init(
+      (options) {
+        options.dsn = dsn;
+        options.tracesSampleRate = 0.2;
+        options.sendDefaultPii = false;
+      },
+      appRunner: () => runApp(const SepurkuApp()),
+    );
+  } else {
+    runApp(const SepurkuApp());
+  }
 }
 
 class SepurkuApp extends StatelessWidget {
