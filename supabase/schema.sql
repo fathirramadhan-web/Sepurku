@@ -21,7 +21,7 @@ begin
         and u.raw_user_meta_data->>'role' = 'admin'
     );
 end;
-$$ language sql stable security definer;
+$$ language plpgsql stable security definer;
 
 -- ============================================================
 -- USERS: Supabase Auth handles auth.users. Kita tambahkan profil.
