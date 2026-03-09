@@ -1,25 +1,113 @@
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Service notifikasi lokal untuk reminder keberangkatan kereta.
+/// Service terpusat untuk notifikasi pengingat, pengumuman suara (TTS + audio bawaan id-ID),
+/// dan bell alarm.mp3 (digunakan bersama oleh fitur Anti Bablas & halaman Tes Suara).
 class AlarmService {
   AlarmService._();
   static final AlarmService instance = AlarmService._();
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final AudioPlayer _player = AudioPlayer();
+  final FlutterTts _tts = FlutterTts();
+
   bool _initialized = false;
+  bool _audioReady = false;
+  bool _ttsEngineAvailable = false;
+  String _ttsLang = 'id-ID';
+  String _ttsEngineName = '';
+  String lastAudioError = '';
 
   Future<void> initialize() async {
     if (_initialized) return;
-    // Inisialisasi timezone untuk zonedSchedule.
-    tz_data.initializeTimeZones();
-    tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+    try {
+      tz_data.initializeTimeZones();
+      tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
+    } catch (_) {}
+
     const androidSettings = AndroidInitializationSettings('ic_stat_notify');
     const iosSettings = DarwinInitializationSettings();
     const settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
-    await _plugin.initialize(settings);
+    try {
+      await _plugin.initialize(settings);
+    } catch (_) {}
     _initialized = true;
+  }
+
+  Future<void> _ensureAudioReady() async {
+    if (_audioReady) return;
+    _audioReady = true;
+    try {
+      await _player.setReleaseMode(ReleaseMode.stop);
+      await _player.setVolume(1.0);
+    } catch (e) {
+      debugPrint('AudioPlayer init warn: $e');
+    }
+    try {
+      final engines = await _tts.getEngines;
+      final list = engines is List ? engines : const [];
+      if (list.isEmpty) {
+        _ttsEngineAvailable = false;
+      } else {
+        _ttsEngineAvailable = true;
+        try {
+          final def = await _tts.getDefaultEngine;
+          if (def is String && def.isNotEmpty) {
+            _ttsEngineName = def;
+          } else {
+            _ttsEngineName = list.first.toString();
+            await _tts.setEngine(_ttsEngineName);
+          }
+        } catch (_) {}
+      }
+
+      if (_ttsEngineAvailable) {
+        await _tts.awaitSpeakCompletion(true);
+        await _tts.setVolume(1.0);
+        await _tts.setPitch(1.0);
+        await _tts.setSpeechRate(0.47);
+        final idOk = await _tts.isLanguageAvailable('id-ID');
+        if (idOk == true) {
+          _ttsLang = 'id-ID';
+        } else {
+          final enOk = await _tts.isLanguageAvailable('en-US');
+          _ttsLang = enOk == true ? 'en-US' : 'id-ID';
+        }
+        await _tts.setLanguage(_ttsLang);
+      }
+    } catch (e) {
+      debugPrint('FlutterTts init warn: $e');
+      _ttsEngineAvailable = false;
+    }
+  }
+
+  String get activeTtsLanguage =>
+      _ttsEngineAvailable ? 'TTS Sistem ($_ttsLang)' : 'Suara Bawaan (id-ID)';
+  bool get isTtsEngineAvailable => _ttsEngineAvailable;
+
+  Future<void> probeAudioEngine() async {
+    await _ensureAudioReady();
+  }
+
+  Future<String?> _playBundledClip(String filename, {bool awaitCompletion = true}) async {
+    try {
+      await _player.stop();
+      await _player.play(AssetSource('audio/$filename'));
+      if (awaitCompletion) {
+        await Future.any<void>([
+          _player.onPlayerComplete.first.then<void>((_) {}),
+          Future<void>.delayed(const Duration(seconds: 6)),
+        ]);
+      }
+      return null;
+    } catch (e) {
+      return 'Gagal memutar klip suara: $e';
+    }
   }
 
   /// Jadwalkan notifikasi reminder N menit sebelum keberangkatan.
@@ -38,7 +126,6 @@ class AlarmService {
     final minute = int.tryParse(parts[1]) ?? 0;
     var base = DateTime(now.year, now.month, now.day, hour, minute)
         .subtract(Duration(minutes: minutesBefore));
-    // Jika sudah lewat, jadwalkan untuk besok.
     if (base.isBefore(now)) {
       base = base.add(const Duration(days: 1));
     }
@@ -63,6 +150,132 @@ class AlarmService {
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       payload: '$kaNumber|$station|$departureTime',
     );
+  }
+
+  /// Tampilkan notifikasi langsung di perangkat untuk Anti Bablas.
+  Future<void> showTripAlertNotification({
+    required int id,
+    required String title,
+    required String body,
+    bool vibrate = true,
+  }) async {
+    await initialize();
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            'anti_bablas_v2',
+            'Pengingat Anti Bablas',
+            channelDescription: 'Pengingat stasiun sebelum turun agar tidak kelewatan',
+            importance: Importance.max,
+            priority: Priority.high,
+            enableVibration: vibrate,
+            playSound: false,
+          ),
+          iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true),
+        ),
+      );
+    } catch (e) {
+      debugPrint('Notification show warn: $e');
+    }
+  }
+
+  /// Mainkan bell peringatan (`assets/alarm.mp3`). Mengembalikan null jika berhasil.
+  Future<String?> playBellOnly({bool vibrate = true}) async {
+    await _ensureAudioReady();
+    lastAudioError = '';
+    if (vibrate) {
+      await HapticFeedback.heavyImpact();
+    }
+    try {
+      await _tts.stop();
+    } catch (_) {}
+    try {
+      await _player.stop();
+      await _player.play(AssetSource('alarm.mp3'));
+      return null;
+    } catch (e) {
+      lastAudioError = '$e';
+      return 'Gagal memutar bell: $e';
+    }
+  }
+
+  /// Ucapkan teks pengumuman dengan TTS sistem (bila ada & id-ID),
+  /// atau putar suara bawaan id-ID (`assets/audio/announce_*.mp3`) agar selalu terdengar di semua perangkat.
+  Future<String?> speakOnly(
+    String text, {
+    String? assetClip,
+    bool vibrate = true,
+    bool awaitClip = false,
+  }) async {
+    await _ensureAudioReady();
+    lastAudioError = '';
+    if (vibrate) {
+      await HapticFeedback.mediumImpact();
+    }
+    try {
+      await _player.stop();
+    } catch (_) {}
+
+    if (_ttsEngineAvailable && _ttsLang.startsWith('id')) {
+      try {
+        await _tts.stop();
+        final res = await _tts.speak(text);
+        if (res == 1) return null;
+      } catch (_) {}
+    }
+
+    final clip = assetClip ?? 'announce_goal.mp3';
+    final err = await _playBundledClip(clip, awaitCompletion: awaitClip);
+    if (err != null) lastAudioError = err;
+    return err;
+  }
+
+  /// Putar pengumuman suara penuh terlebih dahulu lalu sambung bell `alarm.mp3`.
+  Future<String?> playAnnouncementThenBell(
+    String speechText, {
+    String? assetClip,
+    bool playVoice = true,
+    bool playBell = true,
+    bool vibrate = true,
+  }) async {
+    await _ensureAudioReady();
+    lastAudioError = '';
+    if (vibrate) {
+      await HapticFeedback.heavyImpact();
+    }
+    String? err;
+    if (playVoice) {
+      err = await speakOnly(
+        speechText,
+        assetClip: assetClip ?? 'announce_combo.mp3',
+        vibrate: false,
+        awaitClip: playBell,
+      );
+    }
+    if (playBell) {
+      try {
+        await _player.stop();
+        await _player.play(AssetSource('alarm.mp3'));
+      } catch (e) {
+        err = err == null ? 'Bell: $e' : '$err | Bell: $e';
+      }
+    }
+    if (err != null) lastAudioError = err;
+    return err;
+  }
+
+  /// Hentikan semua pemutaran suara & pengumuman.
+  Future<void> stopPlayback() async {
+    try {
+      await _player.stop();
+    } catch (_) {}
+    try {
+      await _tts.stop();
+    } catch (_) {}
   }
 
   /// Batalkan reminder yang sudah dijadwalkan.

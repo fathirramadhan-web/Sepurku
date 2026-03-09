@@ -70,6 +70,37 @@ class SupabaseService {
     );
   }
 
+  /// Verifikasi kode OTP 6 digit dari email saat pendaftaran.
+  Future<AuthResponse> verifySignupOtp({
+    required String email,
+    required String token,
+  }) async {
+    _check();
+    try {
+      return await _client.auth.verifyOTP(
+        type: OtpType.signup,
+        email: email,
+        token: token,
+      );
+    } catch (_) {
+      return await _client.auth.verifyOTP(
+        type: OtpType.email,
+        email: email,
+        token: token,
+      );
+    }
+  }
+
+  /// Kirim ulang kode OTP verifikasi email pendaftaran.
+  Future<void> resendSignupOtp(String email) async {
+    _check();
+    try {
+      await _client.auth.resend(type: OtpType.signup, email: email);
+    } catch (_) {
+      await _client.auth.signInWithOtp(email: email, shouldCreateUser: false);
+    }
+  }
+
   Future<void> signOut() async {
     if (!isConfigured) return;
     await _client.auth.signOut();

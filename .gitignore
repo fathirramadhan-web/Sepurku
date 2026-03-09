@@ -30,3 +30,6 @@ Thumbs.db
 
 # Supabase lokal (jangan di-commit)
 assets/env/.env
+
+# Folder referensi / dekompilasi eksternal
+base/

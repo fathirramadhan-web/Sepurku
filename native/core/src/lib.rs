@@ -217,32 +217,45 @@ fn search_routes(args: &Value) -> Result<Value, String> {
     let from = args["from"].as_str().unwrap_or("").to_uppercase();
     let to = args["to"].as_str().unwrap_or("").to_uppercase();
     let limit = args["limit"].as_u64().unwrap_or(20) as usize;
+    let from_min = args["fromMinuteOfDay"].as_i64().map(|m| m.rem_euclid(1440));
     let mut out = Vec::new();
+    let mut scheduled_names = std::collections::HashSet::<String>::new();
+    let mut unscheduled = Vec::<(String, Value)>::new();
+
     for s in &t.services {
-        // Temukan indeks schedule stops utk hitung jarak & jumlah pemberhentian.
         let fi = s.stops.iter().position(|x| x.c == from);
         let ti = s.stops.iter().position(|x| x.c == to);
-        let Some(a) = fi else { continue };
-        let Some(b) = ti else { continue };
-        if a >= b { continue; }
-        let km = s.stops[b].km - s.stops[a].km;
-        let nstops = b - a + 1;
-        // Waktu nyata hanya tersedia lewat runs[]. Kalau tidak ada runs,
-        // hanya durasi relatif (offset `m`) yang bisa dihitung.
+        let norm_name = s.name.trim().to_lowercase();
+
+        // Waktu nyata tersedia lewat runs[]. Jangan tolak runs[] hanya karena urutan
+        // master `s.stops` berlawanan arah (mis. rute pulang PWT -> CN pada g26-*).
         if s.runs.is_empty() {
+            let (Some(a), Some(b)) = (fi, ti) else { continue };
+            if a >= b { continue; }
+            let km = (s.stops[b].km - s.stops[a].km).abs();
+            let nstops = b - a + 1;
             let dep_rel = s.stops[a].m;
             let arr_rel = s.stops[b].m;
             let dur = if arr_rel >= dep_rel { arr_rel - dep_rel } else { arr_rel + 1440 - dep_rel };
-            out.push(json!({
-                "id": s.id, "name": s.name, "tier": s.tier,
-                "classes": s.classes, "region": s.region,
-                "from": from, "to": to,
-                "scheduleAvailable": false,
-                "durationMin": dur, "km": km, "stops": nstops,
-                "runs": []
-            }));
+            unscheduled.push((
+                norm_name,
+                json!({
+                    "id": s.id, "name": s.name, "tier": s.tier,
+                    "classes": s.classes, "region": s.region,
+                    "from": from, "to": to,
+                    "scheduleAvailable": false,
+                    "durationMin": dur, "km": km, "stops": nstops,
+                    "runs": []
+                }),
+            ));
             continue;
         }
+
+        let km_master = match (fi, ti) {
+            (Some(a), Some(b)) => (s.stops[b].km - s.stops[a].km).abs(),
+            _ => 0.0,
+        };
+
         for r in &s.runs {
             let ra = r.stops.iter().position(|x| x.c == from);
             let rb = r.stops.iter().position(|x| x.c == to);
@@ -251,24 +264,53 @@ fn search_routes(args: &Value) -> Result<Value, String> {
             let dep = r.stops[ra].dep;
             let arr = r.stops[rb].arr;
             let dur = if arr >= dep { arr - dep } else { arr + 1440 - dep };
+            let nstops = rb - ra + 1;
+            let dep_day = dep.rem_euclid(1440);
+            let (wait_min, is_next_day) = match from_min {
+                Some(fm) if dep_day >= fm => (dep_day - fm, false),
+                Some(fm) => (dep_day + 1440 - fm, true),
+                None => (dep_day, false),
+            };
+            scheduled_names.insert(norm_name.clone());
             out.push(json!({
                 "id": s.id, "name": s.name, "tier": s.tier,
                 "classes": s.classes, "region": s.region,
                 "from": from, "to": to,
                 "scheduleAvailable": true, "runId": r.ka,
                 "fakultatif": r.fakultatif,
+                "depMin": dep_day, "arrMin": arr.rem_euclid(1440),
+                "waitMin": wait_min, "isNextDay": is_next_day,
                 "departure": hhmm(dep), "arrival": hhmm(arr),
-                "durationMin": dur, "km": km, "stops": nstops
+                "durationMin": dur, "km": km_master, "stops": nstops
             }));
         }
     }
+
+    for (norm_name, item) in unscheduled {
+        if !scheduled_names.contains(&norm_name) {
+            out.push(item);
+        }
+    }
+
     out.sort_by(|a, b| {
-        let aa = a["departure"].as_str().unwrap_or("");
-        let bb = b["departure"].as_str().unwrap_or("");
-        match (aa.is_empty(), bb.is_empty()) {
-            (false, true) => std::cmp::Ordering::Less,
-            (true, false) => std::cmp::Ordering::Greater,
-            _ => aa.cmp(bb),
+        let sa = a["scheduleAvailable"].as_bool().unwrap_or(false);
+        let sb = b["scheduleAvailable"].as_bool().unwrap_or(false);
+        match (sa, sb) {
+            (true, false) => return std::cmp::Ordering::Less,
+            (false, true) => return std::cmp::Ordering::Greater,
+            (false, false) => return a["durationMin"].as_i64().unwrap_or(9999).cmp(&b["durationMin"].as_i64().unwrap_or(9999)),
+            (true, true) => {}
+        }
+        if from_min.is_some() {
+            let wa = a["waitMin"].as_i64().unwrap_or(i64::MAX);
+            let wb = b["waitMin"].as_i64().unwrap_or(i64::MAX);
+            wa.cmp(&wb)
+                .then_with(|| a["durationMin"].as_i64().unwrap_or(9999).cmp(&b["durationMin"].as_i64().unwrap_or(9999)))
+                .then_with(|| a["fakultatif"].as_bool().unwrap_or(false).cmp(&b["fakultatif"].as_bool().unwrap_or(false)))
+        } else {
+            let aa = a["departure"].as_str().unwrap_or("");
+            let bb = b["departure"].as_str().unwrap_or("");
+            aa.cmp(bb)
         }
     });
     let total = out.len();
@@ -413,7 +455,8 @@ fn departures(args: &Value) -> Result<Value, String> {
                 "service": s.id, "name": s.name, "ka": r.ka,
                 "tier": s.tier, "classes": s.classes,
                 "region": s.region, "fakultatif": r.fakultatif,
-                "departure": hhmm(dep), "destination": dest,
+                "departure": hhmm(dep), "waitMin": dep - from_min,
+                "destination": dest,
                 "destinationName": dest_name,
                 "arrival": hhmm(arr), "durationMin": dur
             }));
@@ -593,6 +636,7 @@ mod tests {
             "version": 2,
             "stations": {
                 "GMR": {"n":"Gambir","la":-6.1767,"lo":106.8307,"r":"jawa","s":"verified","c":"Jakarta","p":"DKI"},
+                "CN": {"n":"Cirebon","la":-6.705,"lo":108.555,"r":"jawa","s":"verified","c":"Cirebon","p":"Jabar"},
                 "PWT": {"n":"Purwokerto","la":-7.4323,"lo":109.2341,"r":"jawa","s":"verified","c":"Purwokerto","p":"Jateng"}
             },
             "services": [{
@@ -607,6 +651,27 @@ mod tests {
                     {"c":"GMR","arr":480,"dep":480,"est":false},
                     {"c":"PWT","arr":710,"dep":710,"est":false}
                 ]}]
+            }, {
+                "id":"taksaka-legacy","name":"Taksaka","classes":["Eksekutif"],
+                "tier":"A","from":"CN","to":"PWT","km":131.0,
+                "region":"jawa","status":"ok","issues":[],
+                "stops":[
+                    {"c":"CN","km":0.0,"m":0,"d":0},
+                    {"c":"PWT","km":131.0,"m":106,"d":0}
+                ],
+                "runs":[]
+            }, {
+                "id":"g26-taksaka","name":"Taksaka","classes":["Eksekutif"],
+                "tier":"A","from":"PWT","to":"CN","km":131.0,
+                "region":"jawa","status":"ok","issues":[],
+                "stops":[
+                    {"c":"PWT","km":0.0,"m":0,"d":0},
+                    {"c":"CN","km":131.0,"m":106,"d":0}
+                ],
+                "runs":[{"ka":"46","fakultatif":false,"stops":[
+                    {"c":"CN","arr":540,"dep":545,"est":false},
+                    {"c":"PWT","arr":651,"dep":655,"est":false}
+                ]}]
             }]
         });
         serde_json::from_value(j).unwrap()
@@ -619,6 +684,19 @@ mod tests {
         assert_eq!(r["total"], 1);
         assert_eq!(r["items"][0]["departure"], "08:00");
         assert_eq!(r["items"][0]["durationMin"], 230);
+        let rev = search_routes(&json!({"from":"cn","to":"pwt"})).unwrap();
+        assert_eq!(rev["total"], 1);
+        assert_eq!(rev["items"][0]["scheduleAvailable"], true);
+        assert_eq!(rev["items"][0]["runId"], "46");
+        assert_eq!(rev["items"][0]["departure"], "09:05");
+        assert_eq!(rev["items"][0]["arrival"], "10:51");
+        assert_eq!(rev["items"][0]["km"], 131.0);
+        let upcoming = search_routes(&json!({"from":"cn","to":"pwt","fromMinuteOfDay":500})).unwrap();
+        assert_eq!(upcoming["items"][0]["isNextDay"], false);
+        assert_eq!(upcoming["items"][0]["waitMin"], 45);
+        let wrapped = search_routes(&json!({"from":"cn","to":"pwt","fromMinuteOfDay":600})).unwrap();
+        assert_eq!(wrapped["items"][0]["isNextDay"], true);
+        assert_eq!(wrapped["items"][0]["waitMin"], 1385);
         let d = service_detail(&json!({"id":"cakrabuana"})).unwrap();
         assert_eq!(d["stops"][1]["name"], "Purwokerto");
     }

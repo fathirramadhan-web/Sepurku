@@ -41,6 +41,30 @@ void main() {
     expect(first['arrival'], matches(r'^\d\d:\d\d$'));
   });
 
+  test('rute CN->PWT punya jadwal nyata (Sawunggalih/Taksaka)', () {
+    final r = tk.call('searchRoutes', {'from': 'CN', 'to': 'PWT', 'limit': 60});
+    final items = (r['items'] as List).cast<Map<String, dynamic>>();
+    expect(items, isNotEmpty);
+    final withSched = items.where((x) => x['scheduleAvailable'] == true).toList();
+    expect(withSched.length, greaterThanOrEqualTo(5));
+    for (final item in withSched) {
+      expect(item['departure'], matches(r'^\d\d:\d\d$'));
+      expect(item['arrival'], matches(r'^\d\d:\d\d$'));
+    }
+
+    // Jika berangkat pukul 05:40 (340 menit), kereta jam 00:xx tidak boleh muncul di paling atas.
+    final atMorning = tk.call('searchRoutes', {
+      'from': 'CN',
+      'to': 'PWT',
+      'limit': 60,
+      'fromMinuteOfDay': 340,
+    });
+    final morningItems = (atMorning['items'] as List).cast<Map<String, dynamic>>();
+    expect(morningItems, isNotEmpty);
+    expect(morningItems.first['isNextDay'], isFalse);
+    expect(morningItems.first['depMin'] as int, greaterThanOrEqualTo(340));
+  });
+
   test('stasiun terdekat Gambir = GMR', () {
     final r = tk.call('nearestStations', {'lat': -6.177, 'lon': 106.831, 'limit': 1});
     expect((r['items'] as List).first['code'], 'GMR');
