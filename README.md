@@ -1,35 +1,41 @@
 <p align="center">
-  <img src="assets/branding/sk_icon.png" alt="Logo Sepurku" width="84" />
+  <img src="assets/branding/sk_icon.png" alt="Sepurku Logo" width="84" />
 </p>
 
 <h1 align="center">Sepurku</h1>
 
 <p align="center">
-  Asisten perjalanan kereta api Indonesia untuk jaringan <strong>KRL Commuter Line</strong> dan <strong>Kereta Antar Kota (GAPEKA 2026)</strong> dengan mesin perutean native Rust (FFI), tema <em>Cirebon Heritage Modern</em>, serta pengingat stasiun tujuan otomatis (<em>Anti Bablas</em>).
+  An Indonesian rail travel assistant for <strong>KRL Commuter Line</strong> and <strong>Intercity Trains (GAPEKA 2026)</strong>, powered by a native Rust routing engine via FFI, styled with a <em>Cirebon Heritage Modern</em> theme, and equipped with automated destination arrival alerts (<em>Anti Bablas</em>).
 </p>
 
 ---
 
-## Tangkapan Layar
+## About
+
+**Sepurku** (derived from the Cirebonese word *"sepur"*, meaning train) helps commuters and intercity passengers navigate Indonesia's railway network offline and online. It combines deterministic commuter timetables, an offline GAPEKA 2026 DJKA schedule engine written in Rust (`dart:ffi`), interactive route maps, and multi-channel arrival reminders (local notifications, vibration, bell audio, and Indonesian voice announcements).
+
+---
+
+## Screenshots
 
 <p align="center">
   <table>
     <tr>
       <td align="center">
-        <img src="docs/screenshots/beranda.png" alt="Beranda Sepurku" width="200" /><br />
-        <sub><b>Beranda & Mulai Perjalanan</b></sub>
+        <img src="docs/screenshots/beranda.png" alt="Sepurku Home" width="200" /><br />
+        <sub><b>Home & Quick Trip Start</b></sub>
       </td>
       <td align="center">
-        <img src="docs/screenshots/jadwal.png" alt="Jadwal Keberangkatan" width="200" /><br />
-        <sub><b>Papan Jadwal Stasiun</b></sub>
+        <img src="docs/screenshots/jadwal.png" alt="Station Departures" width="200" /><br />
+        <sub><b>Station Departure Board</b></sub>
       </td>
       <td align="center">
-        <img src="docs/screenshots/cari_kereta.png" alt="Cari Kereta Antar Kota" width="200" /><br />
-        <sub><b>Cari Rute & Pilihan Terbaik</b></sub>
+        <img src="docs/screenshots/cari_kereta.png" alt="Intercity Route Search" width="200" /><br />
+        <sub><b>Route Search & Best Option</b></sub>
       </td>
       <td align="center">
-        <img src="docs/screenshots/peta.png" alt="Peta Jaringan KRL" width="200" /><br />
-        <sub><b>Peta Jaringan & Koridor</b></sub>
+        <img src="docs/screenshots/peta.png" alt="KRL Network Map" width="200" /><br />
+        <sub><b>Network & Corridor Map</b></sub>
       </td>
     </tr>
   </table>
@@ -37,40 +43,40 @@
 
 ---
 
-## Fitur Utama
+## Key Features
 
-1. **Pencarian Rute KRL Commuter Line**
-   - Mencakup stasiun KRL listrik asli wilayah **Jabodetabek** (Lin Bogor, Nambo, Cikarang Loop, Rangkasbitung, Tangerang, Tanjung Priok) serta **Yogyakarta – Solo – Palur**.
-   - Jadwal operasional harian deterministik lengkap dengan perhitungan tarif resmi KRL dan evaluasi seluruh *hub* transit (`MRI`, `THB`, `DU`, `KPB`, `JNG`, `CTA`) untuk menampilkan opsi perjalanan tercepat.
-2. **Jadwal & Perutean Antar Kota (GAPEKA 2026 DJKA)**
-   - Berjalan secara luring dari dataset [assets/intercity/intercity_v2.json](assets/intercity/intercity_v2.json) (**237 stasiun**, **175 layanan**, **279 perjalanan/`runs`**) yang diproses oleh pustaka native Rust.
-   - Mendukung pencarian rute searah maupun balik pada layanan dua arah, pengurutan otomatis dari jam berangkat yang dipilih (**Sekarang** atau jam kustom), penanda jadwal esok hari (`Besok`) bila kereta hari ini sudah berangkat, serta pemilihan **Pilihan terbaik** berdasarkan estimasi tiba tercepat.
-3. **Anti Bablas (Pengingat Stasiun Tujuan & Transit)**
-   - Pelacakan perjalanan aktif melalui GPS (`geolocator`) maupun kontrol progres bertahap di halaman perjalanan aktif.
-   - Peringatan bertingkat pada ambang `1`, `2`, `3`, atau `5` stasiun sebelum stasiun transit maupun tujuan akhir menggunakan notifikasi lokal, getaran, nada bel (`assets/alarm.mp3`), dan suara pengumuman luring + TTS (`audioplayers` & `flutter_tts`).
-4. **Peta Jaringan & Eksplorasi Stasiun**
-   - Visualisasi peta interaktif berbasis `flutter_map` dan `latlong2` untuk memantau jalur rel KRL per koridor/wilayah serta poliline layanan Antar Kota dan estimasi posisi kereta berjalan.
-5. **Antarmuka Cirebon Heritage Modern**
-   - Aksen grafis terinspirasi motif awan Mega Mendung dengan 3 pilihan palet tema (`Navy`, `Classic`, `Cirebon`), dukungan mode terang & gelap, serta pengaturan skala teks aksesibilitas.
-6. **Autentikasi OTP Email & Sinkronisasi Opsional (Supabase)**
-   - Alur pendaftaran akun dilengkapi verifikasi OTP email 6 digit (tanpa mode tamu).
-   - Bila kredensial Supabase diisi pada `assets/env/.env`, forum komunitas, profil, favorit, dan riwayat perjalanan tersinkronisasi ke cloud; tanpa `.env`, aplikasi tetap beroperasi penuh dengan penyimpanan lokal (`SharedPreferences`).
+1. **KRL Commuter Line Routing**
+   - Covers electric KRL stations across **Greater Jakarta (Jabodetabek)** (Bogor, Nambo, Cikarang Loop, Rangkasbitung, Tangerang, Tanjung Priok lines) and **Yogyakarta – Solo – Palur**.
+   - Uses deterministic daily timetables with peak/off-peak headways, official KRL fare calculation, and full evaluation across transfer hubs (`MRI`, `THB`, `DU`, `KPB`, `JNG`, `CTA`) to recommend the fastest connection.
+2. **Intercity Schedules & Routing (GAPEKA 2026 DJKA)**
+   - Runs completely offline using [assets/intercity/intercity_v2.json](assets/intercity/intercity_v2.json) (**237 stations**, **175 services**, **279 train runs**) queried through the native Rust FFI core.
+   - Supports forward and return directions on bidirectional services, automatic chronological sorting from the selected departure time (**Now** or custom time), `Next day` (`Besok`) wrapping for already-departed runs, and **Best Choice** ranking based on earliest arrival.
+3. **Anti-Miss Destination Alerts (*Anti Bablas*)**
+   - Tracks active trips via GPS (`geolocator`) or manual step-by-step progression.
+   - Triggers configurable alerts (`1`, `2`, `3`, or `5` stations before transfer or final arrival) with local notifications, haptic/vibration feedback, alarm bell (`assets/alarm.mp3`), and offline Indonesian voice clips + TTS (`audioplayers` & `flutter_tts`).
+4. **Interactive Rail Map & Station Explorer**
+   - Powered by `flutter_map` and `latlong2` to render KRL corridor polylines, interactive station markers, intercity route geometry, and interpolated live train positions.
+5. **Cirebon Heritage Modern UI**
+   - Custom Mega Mendung-inspired header graphics with three selectable color palettes (`Navy`, `Classic`, `Cirebon`), light/dark theme modes, and accessibility text scaling.
+6. **Email OTP Auth & Optional Cloud Sync (Supabase)**
+   - Enforces 6-digit email OTP verification on sign-up (no guest mode).
+   - When Supabase credentials are configured in `assets/env/.env`, community forum threads, profiles, favorites, and trip history sync to the cloud; without `.env`, all core timetable, routing, and alert features run offline via `SharedPreferences`.
 
 ---
 
-## Arsitektur Sistem
+## System Architecture
 
-Sepurku memisahkan lapisan presentasi Flutter, state aplikasi terpusat, mesin kalkulasi jadwal berkinerja tinggi di Rust, serta integrasi layanan perangkat dan backend opsional.
+Sepurku separates the Flutter presentation layer, centralized reactive state, a high-performance Rust scheduling engine, and device/cloud integrations.
 
 ```mermaid
 flowchart TB
-    UI["Lapisan UI Flutter<br/>(Beranda, Jadwal, Peta, Jelajahi, Forum, Profil)"]
-    State["AppState & ChangeNotifier<br/>(Sesi Trip, Favorit, Tema, Auth OTP)"]
-    KRL["KrlNetwork<br/>(Dataset KRL & Rute Transit)"]
-    FFI["Bridge FFI Dart: TkCore<br/>(tk_call / tk_free via JSON)"]
-    Rust["Native Core Rust: sepurku_core<br/>(GAPEKA 2026 Parser, Router, Posisi)"]
-    Services["Layanan Perangkat<br/>(AlarmService, TTS, Audio, GPS, Notifikasi)"]
-    Cloud["Layanan Opsional<br/>(Supabase Auth/DB/Forum & Sentry)"]
+    UI["Flutter UI Layer<br/>(Home, Schedule, Map, Explore, Forum, Profile)"]
+    State["AppState & ChangeNotifier<br/>(Active Trip, Favorites, Theme, OTP Auth)"]
+    KRL["KrlNetwork<br/>(KRL Dataset & Hub Transfer Engine)"]
+    FFI["Dart FFI Bridge: TkCore<br/>(tk_call / tk_free over JSON)"]
+    Rust["Rust Native Core: sepurku_core<br/>(GAPEKA 2026 Parser, Router, Position)"]
+    Services["Device Services<br/>(AlarmService, TTS, Audio, GPS, Notifications)"]
+    Cloud["Optional Cloud Services<br/>(Supabase Auth/DB/Forum & Sentry)"]
 
     UI --> State
     UI --> KRL
@@ -81,108 +87,108 @@ flowchart TB
     State --> Cloud
 ```
 
-### Kontrak FFI Rust (`sepurku_core`)
+### Rust FFI Contract (`sepurku_core`)
 
-Komunikasi Dart ↔ Rust pada [lib/core/tk_core.dart](lib/core/tk_core.dart) memakai dua fungsi C-ABI sederhana yaitu `tk_call(ptrJson)` dan `tk_free(ptr)` dengan seluruh muatan bertukar dalam format JSON. Operasi yang diekspos oleh [native/core/src/lib.rs](native/core/src/lib.rs):
+Communication between Dart and Rust in [lib/core/tk_core.dart](lib/core/tk_core.dart) uses two C-ABI entry points—`tk_call(ptrJson)` and `tk_free(ptr)`—exchanging JSON payloads. Exposed operations in [native/core/src/lib.rs](native/core/src/lib.rs):
 
-| Operasi | Fungsi |
+| Operation | Description |
 | :--- | :--- |
-| `load` | Memuat dan mem-parse berkas JSON GAPEKA 2026 ke memori `OnceLock<Mutex<Timetable>>` |
-| `stats` | Mengembalikan ringkasan versi data, masa berlaku, jumlah stasiun, layanan, dan `runs` |
-| `searchStations` | Pencarian stasiun berdasarkan nama, kode, atau kota |
-| `searchRoutes` | Mencari rute langsung Antar Kota, menghitung jarak/durasi, serta mengurutkan dari `fromMinuteOfDay` |
-| `planTrip` | Perencanaan rute langsung maupun 1× sambungan antar-kereta dengan batas waktu transfer |
-| `departures` | Papan keberangkatan per stasiun beserta hitungan waktu tunggu (`waitMin`) |
-| `serviceDetail` | Detail perhentian master dan seluruh nomor KA (`runs`) per layanan |
-| `servicePath` | Koordinat poliline lintasan dan stasiun perhentian untuk peta |
-| `nearestStations` | Pencarian stasiun terdekat dari koordinat pengguna berbasis rumus *Haversine* |
-| `trainPosition` | Estimasi posisi geografis kereta secara interpolasi linear pada `minuteOfDay` tertentu |
+| `load` | Loads and parses the GAPEKA 2026 JSON timetable into `OnceLock<Mutex<Timetable>>` |
+| `stats` | Returns dataset metadata (version, validity date, station/service/run counts) |
+| `searchStations` | Searches stations by name, code, or city |
+| `searchRoutes` | Finds direct intercity routes, computes distance/duration, and sorts from `fromMinuteOfDay` |
+| `planTrip` | Plans direct trips or 1-transfer intercity connections within a transfer window |
+| `departures` | Lists upcoming departures from a station with wait times (`waitMin`) |
+| `serviceDetail` | Returns master stops and all scheduled train runs (`runs`) for a service |
+| `servicePath` | Returns route polyline coordinates and stop metadata for map rendering |
+| `nearestStations` | Finds nearest stations to user coordinates using the *Haversine* formula |
+| `trainPosition` | Estimates a train's geographic position by linear interpolation at `minuteOfDay` |
 
 ---
 
-## Alur Kerja Aplikasi
+## Application Workflows
 
-### 1. Alur Inisialisasi & Autentikasi
-1. Saat `main()` dijalankan, aplikasi menyalin `assets/intercity/intercity_v2.json` ke direktori dokumen lalu memanggil operasi FFI `load` ke `TkCore`.
-2. Menginisialisasi `SupabaseService`, `AlarmService` (kanal notifikasi `anti_bablas_v2`, audio player, dan mesin TTS), `AppState` (`SharedPreferences`), serta `SentryFlutter` secara opsional jika `SENTRY_DSN` terkonfigurasi.
-3. Router utama memeriksa status akun:
-   - Belum masuk → `LoginPage` (pendaftaran mewajibkan verifikasi OTP email 6 digit sebelum masuk).
-   - Sudah masuk, belum selesai pengenalan → `OnboardingPage` (penentuan stasiun asal/tujuan favorit).
-   - Siap digunakan → `MainShell` dengan 6 tab utama (`Beranda`, `Jadwal`, `Peta`, `Jelajahi`, `Forum`, `Profil`).
+### 1. Startup & Authentication Flow
+1. On launch, `main()` copies `assets/intercity/intercity_v2.json` to the app documents directory and invokes the Rust FFI `load` operation via `TkCore`.
+2. Initializes `SupabaseService`, `AlarmService` (notification channel `anti_bablas_v2`, audio player, and TTS engine), `AppState` (`SharedPreferences`), and optionally `SentryFlutter` when `SENTRY_DSN` is set.
+3. The root router directs users based on session state:
+   - Signed out → `LoginPage` (registration requires 6-digit email OTP verification).
+   - Signed in, onboarding incomplete → `OnboardingPage` (home & destination station setup).
+   - Ready → `MainShell` with 6 tabs (`Home`, `Schedule`, `Map`, `Explore`, `Forum`, `Profile`).
 
-### 2. Alur Pencarian Rute & Pemilihan Pilihan Terbaik
+### 2. Route Search & Best Choice Ranking
 ```mermaid
 flowchart LR
-    Input["Pilih Asal, Tujuan & Jam Berangkat"] --> Mode{"Mode Layanan?"}
-    Mode -- "KRL" --> KrlSearch["KrlNetwork.searchKrlRoutes<br/>(Jadwal Harian & Transit Hub)"]
-    Mode -- "Antar Kota" --> RustSearch["TkCore: searchRoutes<br/>(fromMinuteOfDay & GAPEKA 2026)"]
-    KrlSearch --> Rank["Urutkan Berangkat Terdekat &<br/>Skor Tiba Tercepat"]
+    Input["Select Origin, Destination & Departure Time"] --> Mode{"Service Mode?"}
+    Mode -- "KRL" --> KrlSearch["KrlNetwork.searchKrlRoutes<br/>(Daily Schedule & Transfer Hubs)"]
+    Mode -- "Intercity" --> RustSearch["TkCore: searchRoutes<br/>(fromMinuteOfDay & GAPEKA 2026)"]
+    KrlSearch --> Rank["Sort by Upcoming Wait &<br/>Earliest Arrival Score"]
     RustSearch --> Rank
-    Rank --> Best["Kartu 0: Pilihan Terbaik<br/>Kartu 1..N: Alternatif / Besok"]
-    Best --> Detail["TripDetailPage<br/>(Perhentian, Moda Lanjutan, Mulai Trip)"]
+    Rank --> Best["Card 0: Best Choice<br/>Cards 1..N: Alternatives / Next Day"]
+    Best --> Detail["TripDetailPage<br/>(Stops, Last-Mile Modes, Start Trip)"]
 ```
 
-### 3. Alur Perjalanan Aktif (*Anti Bablas*)
-1. Pengguna memulai sesi perjalanan (`ActiveTripSession`) dari kartu **Mulai perjalanan** di Beranda atau dari **Detail perjalanan**.
-2. Sesi menyimpan daftar kode/nama/koordinat stasiun yang dilewati serta indeks posisi saat ini.
-3. Ketika `geolocator` mendeteksi pendekatan ke stasiun berikutnya (atau pengguna menekan kontrol progres manual), `AppState.advanceStationStep()` memperbarui indeks stasiun dan menghitung sisa pemberhentian.
-4. Saat sisa stasiun mencapai ambang pilihan pengguna (`1`, `2`, `3`, atau `5` stasiun lagi), titik transit, atau stasiun tujuan akhir, `AlarmService` memicu notifikasi lokal, getar, pemutaran klip audio pengumuman luring / TTS, dan nada bel pengingat.
-5. Ketika tiba di stasiun tujuan, perjalanan tercatat otomatis ke riwayat perjalanan pengguna.
+### 3. Active Trip & Destination Alert Flow (*Anti Bablas*)
+1. Users start an `ActiveTripSession` from the **Start Trip** card on Home or from **Trip Detail**.
+2. The session stores ordered stop codes, station names, coordinates, and the active stop index.
+3. As `geolocator` detects proximity to upcoming stops (or the user steps manually), `AppState.advanceStationStep()` updates the current index and remaining stop count.
+4. When remaining stops match the configured threshold (`1`, `2`, `3`, or `5` stops away), a transfer stop, or final arrival, `AlarmService` fires a local notification, vibration, Indonesian voice clip / TTS announcement, and alarm chime.
+5. Upon arrival at the final destination, the completed journey is saved to trip history.
 
 ---
 
-## Struktur Direktori
+## Project Structure
 
 ```text
 Sepurku/
-├── android/                  # Konfigurasi Android, AndroidManifest, ikon & jniLibs (.so 4 ABI)
+├── android/                  # Android config, AndroidManifest, launcher icons & jniLibs (.so 4 ABIs)
 ├── assets/
-│   ├── audio/                # Klip suara pengumuman Bahasa Indonesia (luring)
-│   ├── branding/             # Ikon aplikasi (sk_icon.png) & gambar QR dukungan
-│   ├── env/                  # Templat konfigurasi .env.example (Supabase & Sentry opsional)
-│   ├── fonts/                # Font PlusJakartaSans (Variable & Italic)
-│   └── intercity/            # Dataset jadwal resmi GAPEKA 2026 (intercity_v2.json)
+│   ├── audio/                # Offline Indonesian announcement MP3 clips
+│   ├── branding/             # App icon (sk_icon.png) & developer support QR image
+│   ├── env/                  # .env.example template (optional Supabase & Sentry keys)
+│   ├── fonts/                # PlusJakartaSans fonts (Variable & Italic)
+│   └── intercity/            # GAPEKA 2026 intercity timetable dataset (intercity_v2.json)
 ├── docs/
-│   └── screenshots/          # Tangkapan layar aplikasi untuk dokumentasi
+│   └── screenshots/          # App screenshots displayed in README
 ├── lib/
-│   ├── app/                  # Shell navigasi 6 tab & sistem tema Cirebon Heritage (SkTheme)
-│   ├── core/                 # FFI bridge (TkCore), sensor/widget bridge, komponen UI bersama
-│   ├── data/                 # Dataset KRL (KrlNetwork), helper Antar Kota, & layanan Supabase
-│   ├── features/             # Halaman fitur (auth, onboarding, home, schedule, map, explore, forum, profile, active_trip)
-│   ├── services/             # AlarmService (notifikasi lokal, klip audio, TTS, getar)
-│   └── state/                # AppState (manajemen sesi perjalanan, preferensi, kesehatan perangkat)
+│   ├── app/                  # 6-tab navigation shell & Cirebon Heritage theme (SkTheme)
+│   ├── core/                 # Dart FFI bridge (TkCore), sensor/widget bridges & shared widgets
+│   ├── data/                 # KRL network engine (KrlNetwork), intercity helper & Supabase service
+│   ├── features/             # Feature screens (auth, onboarding, home, schedule, map, explore, forum, profile, active_trip)
+│   ├── services/             # AlarmService (notifications, audio clips, TTS, vibration)
+│   └── state/                # AppState (trip session, preferences, device health probe)
 ├── native/
-│   └── core/                 # Crate Rust `sepurku_core` (cdylib + rlib & unit test)
-├── supabase/                 # Skema SQL tabel, kebijakan RLS, & panduan integrasi Supabase
-└── test/                     # Pengujian UI/state Flutter & integrasi FFI Rust
+│   └── core/                 # Rust crate `sepurku_core` (cdylib + rlib & unit tests)
+├── supabase/                 # SQL schema, RLS policies & Supabase integration guide
+└── test/                     # Flutter UI/state tests & Rust FFI integration tests
 ```
 
 ---
 
-## Prasyarat & Cara Menjalankan
+## Prerequisites & Getting Started
 
-### Prasyarat Lingkungan
+### Prerequisites
 - **Flutter SDK** (Dart SDK `^3.14.0`)
 - **Java JDK 21** & **Android SDK**
-- **Rust Toolchain** (`cargo`) + **Android NDK 27** (hanya diperlukan bila memodifikasi kode di `native/core/`)
+- **Rust Toolchain** (`cargo`) + **Android NDK 27** (only needed if modifying `native/core/`)
 
-### 1. Build Native Core Rust (Opsional jika ada perubahan di `native/core`)
+### 1. Build the Rust Native Core (Optional unless editing `native/core`)
 ```bash
-# Pengujian unit Rust & build pustaka host (Windows/Linux/macOS)
+# Run Rust unit tests and build the host shared library
 cd native/core
 cargo test --release
 cargo build --release
 ```
-Untuk kompilasi silang Android `arm64-v8a`, jalankan skrip `build-android-arm64.bat` (Windows) atau `build-android-all.bat` untuk seluruh 4 ABI (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) agar tersalin ke `android/app/src/main/jniLibs/`.
+To cross-compile for Android `arm64-v8a`, run `build-android-arm64.bat` (Windows), or `build-android-all.bat` to build all 4 ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) into `android/app/src/main/jniLibs/`.
 
-### 2. Konfigurasi Environment (Opsional)
-Salin templat konfigurasi bila ingin mengaktifkan autentikasi awan dan forum Supabase:
+### 2. Environment Configuration (Optional)
+Copy the template if you want cloud authentication and community forum features via Supabase:
 ```bash
 cp assets/env/.env.example assets/env/.env
 ```
-Isi `SUPABASE_URL`, `SUPABASE_ANON_KEY`, dan (opsional) `SENTRY_DSN` pada `assets/env/.env`. Berkas `.env` sudah dikecualikan di `.gitignore`.
+Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and optionally `SENTRY_DSN` inside `assets/env/.env`. `.env` is ignored by `.gitignore`.
 
-### 3. Pengujian & Build APK
+### 3. Test & Build APK
 ```bash
 flutter pub get
 flutter analyze --no-fatal-infos
@@ -192,7 +198,7 @@ flutter build apk --debug
 
 ---
 
-## Kredit Data & Teknologi
-- **Framework UI**: Flutter (`PlusJakartaSans`, `flutter_map`, `latlong2`, `audioplayers`, `flutter_tts`, `flutter_local_notifications`, `geolocator`)
-- **Mesin Inti**: Rust (`serde`, `serde_json`, `once_cell`) via `dart:ffi`
-- **Data Jadwal**: GAPEKA 2026 DJKA & jaringan operasional KRL Commuter Line Indonesia
+## Data & Tech Stack
+- **UI Framework**: Flutter (`PlusJakartaSans`, `flutter_map`, `latlong2`, `audioplayers`, `flutter_tts`, `flutter_local_notifications`, `geolocator`)
+- **Core Engine**: Rust (`serde`, `serde_json`, `once_cell`) via `dart:ffi`
+- **Schedule Data**: GAPEKA 2026 DJKA & Indonesian KRL Commuter Line operational network
