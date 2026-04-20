@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,15 +17,18 @@ import 'state/app_state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Muat dataset GAPEKA 2026 ke core Rust FFI.
+  // Muat dataset GAPEKA 2026 ke core Rust FFI dengan perbandingan panjang byte eksak.
   try {
     final tk = TkCore.instance();
-    final assetStr = await rootBundle.loadString('assets/intercity/intercity_v2.json');
+    final data = await rootBundle.load('assets/intercity/intercity_v2.json');
     final dir = await getApplicationDocumentsDirectory();
     final tablePath = '${dir.path}/intercity_v2.json';
     final f = File(tablePath);
-    if (!await f.exists() || await f.length() != assetStr.length) {
-      await f.writeAsString(assetStr, flush: true);
+    if (!await f.exists() || await f.length() != data.lengthInBytes) {
+      await f.writeAsBytes(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        flush: true,
+      );
     }
     tk.call('load', {'path': tablePath});
   } catch (e) {
@@ -49,8 +54,67 @@ Future<void> main() async {
   }
 }
 
-class SepurkuApp extends StatelessWidget {
+class SepurkuApp extends StatefulWidget {
   const SepurkuApp({super.key});
+
+  @override
+  State<SepurkuApp> createState() => _SepurkuAppState();
+}
+
+class _SepurkuAppState extends State<SepurkuApp> {
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _appLinks = AppLinks();
+  StreamSubscription<Uri>? _linkSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _initDeepLinks();
+  }
+
+  @override
+  void dispose() {
+    _linkSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initDeepLinks() async {
+    try {
+      final initial = await _appLinks.getInitialLink();
+      if (initial != null) _handleDeepLink(initial);
+      _linkSub = _appLinks.uriLinkStream.listen(_handleDeepLink, onError: (_) {});
+    } catch (_) {
+      // Platform test/desktop tanpa deep link plugin: abaikan.
+    }
+  }
+
+  void _handleDeepLink(Uri uri) {
+    if (uri.scheme != 'sepurku') return;
+    final state = AppState.instance;
+    final path = uri.path.toLowerCase();
+    final host = uri.host.toLowerCase();
+    final target = '$host$path';
+
+    if (target.contains('schedule') || target.contains('jadwal')) {
+      final st = uri.queryParameters['station']?.trim().toUpperCase();
+      if (st != null && st.isNotEmpty) state.setScheduleStation(st);
+      if (state.loggedIn && state.onboardingDone) state.setTab(1);
+    } else if (target.contains('map') || target.contains('peta')) {
+      if (state.loggedIn && state.onboardingDone) state.setTab(2);
+    } else if (target.contains('explore') || target.contains('jelajahi')) {
+      final st = uri.queryParameters['station']?.trim().toUpperCase();
+      if (st != null && st.isNotEmpty) state.setExploreStation(st);
+      if (state.loggedIn && state.onboardingDone) state.setTab(3);
+    } else if (target.contains('forum')) {
+      if (state.loggedIn && state.onboardingDone) state.setTab(4);
+    } else if (target.contains('profile') || target.contains('profil')) {
+      if (state.loggedIn && state.onboardingDone) state.setTab(5);
+    }
+
+    _messengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text('Tautan dibuka: $uri')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +126,7 @@ class SepurkuApp extends StatelessWidget {
         builder: (context, _) {
           return MaterialApp(
             title: 'Sepurku',
+            scaffoldMessengerKey: _messengerKey,
             debugShowCheckedModeBanner: false,
             themeMode: state.themeMode,
             theme: SkTheme.build(state.paletteId, Brightness.light),

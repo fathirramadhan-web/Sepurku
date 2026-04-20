@@ -77,11 +77,39 @@ IntercityResolvedRoute? resolveIntercityRoute({
       if (c.isNotEmpty && n.isNotEmpty) codeToName[c] = n;
     }
 
-    // Pilih run yang paling sesuai jika ada, kalau tidak gunakan masterStops.
+    // Pilih run yang benar-benar melayani arah fromCode -> toCode terlebih dahulu.
     List<String> fullCodes = [];
     if (runs.isNotEmpty) {
       Map<String, dynamic>? chosen;
       if (runId != null && runId.isNotEmpty) {
+        for (final r in runs) {
+          if (r['ka'] == runId) {
+            final codes = ((r['stops'] as List?)?.cast<Map<String, dynamic>>() ?? const [])
+                .map((e) => (e['code'] as String?) ?? '')
+                .toList();
+            final a = codes.indexOf(fromCode);
+            final b = codes.indexOf(toCode);
+            if (a >= 0 && b > a) {
+              chosen = r;
+              break;
+            }
+          }
+        }
+      }
+      if (chosen == null) {
+        for (final r in runs) {
+          final codes = ((r['stops'] as List?)?.cast<Map<String, dynamic>>() ?? const [])
+              .map((e) => (e['code'] as String?) ?? '')
+              .toList();
+          final a = codes.indexOf(fromCode);
+          final b = codes.indexOf(toCode);
+          if (a >= 0 && b > a) {
+            chosen = r;
+            break;
+          }
+        }
+      }
+      if (chosen == null && runId != null && runId.isNotEmpty) {
         for (final r in runs) {
           if (r['ka'] == runId) {
             chosen = r;
@@ -117,17 +145,11 @@ IntercityResolvedRoute? resolveIntercityRoute({
         coords[c] = (krlSt.lat, krlSt.lon);
       } else {
         try {
-          final sr = tk.call('searchStations', {'q': c, 'limit': 3});
-          final hits = (sr['items'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-          for (final h in hits) {
-            if (h['code'] == c) {
-              name ??= h['name'] as String?;
-              final la = (h['lat'] as num?)?.toDouble();
-              final lo = (h['lon'] as num?)?.toDouble();
-              if (la != null && lo != null) coords[c] = (la, lo);
-              break;
-            }
-          }
+          final st = tk.call('stationInfo', {'code': c});
+          name ??= st['name'] as String?;
+          final la = (st['lat'] as num?)?.toDouble();
+          final lo = (st['lon'] as num?)?.toDouble();
+          if (la != null && lo != null) coords[c] = (la, lo);
         } catch (_) {}
       }
       names.add(name ?? c);
@@ -148,18 +170,15 @@ IntercityResolvedRoute? resolveIntercityRoute({
   }
 }
 
-/// Mengubah daftar kode stasiun menjadi nama lengkap menggunakan KRL atau TkCore.
+/// Mengubah daftar kode stasiun menjadi nama lengkap menggunakan KRL atau TkCore exact lookup.
 List<String> resolveStationNames(List<String> codes) {
   return codes.map((cd) {
     final krl = KrlNetwork.stations[cd];
     if (krl != null) return krl.name;
     try {
       final tk = TkCore.instance();
-      final res = tk.call('searchStations', {'q': cd, 'limit': 3});
-      final items = (res['items'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
-      for (final h in items) {
-        if (h['code'] == cd) return (h['name'] as String?) ?? cd;
-      }
+      final st = tk.call('stationInfo', {'code': cd});
+      return (st['name'] as String?) ?? cd;
     } catch (_) {}
     return cd;
   }).toList();

@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 
 /// Bridge Rust core. Satu fungsi FFI: tk_call(json) -> json, tk_free(ptr).
@@ -19,7 +18,7 @@ class TkCore {
   static TkCore? _instance;
 
   /// Load library yang sudah di-bundle (Android pakai loader jniLibs; host dev
-  /// pakai nama file langsung). [overridePath] dipakai test host.
+  /// pakai nama file langsung atau fallback ke target/release). [overridePath] dipakai test host.
   static TkCore instance([String? overridePath]) {
     if (_instance != null) return _instance!;
     final DynamicLibrary lib;
@@ -28,54 +27,51 @@ class TkCore {
     } else if (Platform.isAndroid || Platform.isIOS) {
       lib = DynamicLibrary.open('libsepurku_core.so');
     } else if (Platform.isWindows) {
-      lib = DynamicLibrary.open('sepurku_core.dll');
+      lib = _openDesktopLib('sepurku_core.dll');
     } else if (Platform.isMacOS) {
-      lib = DynamicLibrary.open('libsepurku_core.dylib');
+      lib = _openDesktopLib('libsepurku_core.dylib');
     } else {
-      lib = DynamicLibrary.open('libsepurku_core.so');
+      lib = _openDesktopLib('libsepurku_core.so');
     }
     _instance = TkCore._(lib);
     return _instance!;
   }
 
-  /// Panggil operasi core. Aman: hasil Rust di-CString lalu di-free sebelum parse.
+  static DynamicLibrary _openDesktopLib(String fileName) {
+    try {
+      return DynamicLibrary.open(fileName);
+    } catch (_) {
+      final candidate = File('native/core/target/release/$fileName');
+      if (candidate.existsSync()) {
+        return DynamicLibrary.open(candidate.absolute.path);
+      }
+      rethrow;
+    }
+  }
+
+  /// Panggil operasi core. Aman terhadap byte UTF-8 multi-byte di semua ABI (signed/unsigned char).
   Map<String, dynamic> call(String op, Map<String, dynamic> args) {
-    final request = utf8.encode(jsonEncode({'op': op, 'args': args}));
-    final reqBuf = callocAndWrite(request);
-    final resultPtr = _call(reqBuf);
-    final resultBytes = _readCString(resultPtr);
-    _free(resultPtr);
-    callocFree(reqBuf);
-    final response = jsonDecode(utf8.decode(resultBytes)) as Map<String, dynamic>;
-    if (response['ok'] == true) {
-      return (response['data'] as Map<String, dynamic>?) ?? {};
+    final reqPtr = jsonEncode({'op': op, 'args': args}).toNativeUtf8();
+    try {
+      final resultPtr = _call(reqPtr.cast<Char>());
+      if (resultPtr == nullptr) {
+        throw TkCoreError('null response from native core');
+      }
+      final String resultJson;
+      try {
+        resultJson = resultPtr.cast<Utf8>().toDartString();
+      } finally {
+        _free(resultPtr);
+      }
+      final response = jsonDecode(resultJson) as Map<String, dynamic>;
+      if (response['ok'] == true) {
+        return (response['data'] as Map<String, dynamic>?) ?? {};
+      }
+      throw TkCoreError((response['error'] as String?) ?? 'unknown error');
+    } finally {
+      malloc.free(reqPtr);
     }
-    throw TkCoreError((response['error'] as String?) ?? 'unknown error');
   }
-
-  Pointer<Char> callocAndWrite(List<int> bytes) {
-    final mem = malloc.allocate<Char>(bytes.length + 1);
-    final view = Uint8List.fromList(bytes);
-    for (var i = 0; i < view.length; i++) {
-      mem[i] = view[i];
-    }
-    mem[view.length] = 0;
-    return mem;
-  }
-
-  List<int> _readCString(Pointer<Char> p) {
-    final list = <int>[];
-    var i = 0;
-    while (true) {
-      final b = p[i];
-      if (b == 0) break;
-      list.add(b);
-      i++;
-    }
-    return list;
-  }
-
-  void callocFree(Pointer<Char> p) => malloc.free(p);
 }
 
 class TkCoreError implements Exception {
