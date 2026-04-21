@@ -425,21 +425,90 @@ class KrlNetwork {
   }) {
     final daily = _stationScheduleMinutes(line, stationCode, forward: forward);
     if (daily.isEmpty) return const [];
+    final sortedDaily = [...daily]..sort();
     final hits = <({int depMin, int waitMin})>[];
-    for (final d in daily) {
+    for (final d in sortedDaily) {
       if (d >= fromMinOfDay) {
         hits.add((depMin: d, waitMin: d - fromMinOfDay));
       }
     }
     if (hits.length < count) {
       // Bungkus ke jadwal pertama esok hari bila keberangkatan hari ini sudah berakhir/tinggal sedikit.
-      for (final d in daily) {
+      for (final d in sortedDaily) {
         hits.add((depMin: d, waitMin: (d + 1440) - fromMinOfDay));
         if (hits.length >= count + 2) break;
       }
     }
     hits.sort((a, b) => a.waitMin.compareTo(b.waitMin));
     return hits.take(count).toList();
+  }
+
+  /// Menghasilkan semua kandidat segmen lintasan dari `fromCode` ke `toCode` pada `line`
+  /// (termasuk jalur pintas melingkar POK <-> JNG pada Lin Cikarang Loop).
+  static List<({List<String> codes, bool forward})> _lineSegmentCandidates(
+    KrlLine line,
+    String fromCode,
+    String toCode,
+  ) {
+    final i = line.stationCodes.indexOf(fromCode);
+    final j = line.stationCodes.indexOf(toCode);
+    if (i < 0 || j < 0 || i == j) return const [];
+
+    final forward = i < j;
+    final direct = forward
+        ? line.stationCodes.sublist(i, j + 1)
+        : line.stationCodes.sublist(j, i + 1).reversed.toList();
+    final out = <({List<String> codes, bool forward})>[
+      (codes: direct, forward: forward),
+    ];
+
+    if (line.id == 'Cikarang') {
+      const jngIdx = 11; // JNG pada Cikarang Loop (JNG..POK adalah lintasan lingkar)
+      if (i >= jngIdx && j >= jngIdx) {
+        // Kedua stasiun di dalam lingkar: cek arah sebaliknya melalui batas POK <-> JNG
+        final wrapped = forward
+            ? [
+                ...line.stationCodes.sublist(jngIdx, i + 1).reversed,
+                ...line.stationCodes.sublist(j).reversed,
+              ]
+            : [
+                ...line.stationCodes.sublist(i),
+                ...line.stationCodes.sublist(jngIdx, j + 1),
+              ];
+        if (wrapped.length < direct.length) {
+          out.add((codes: wrapped, forward: !forward));
+        }
+      } else if (i < jngIdx && j > jngIdx) {
+        // Mis. BKS -> JNG -> POK -> PSE (berangkat dari BKS arah JNG: forward = true)
+        final wrapped = [
+          ...line.stationCodes.sublist(i, jngIdx + 1),
+          ...line.stationCodes.sublist(j).reversed,
+        ];
+        if (wrapped.length < direct.length) {
+          out.add((codes: wrapped, forward: true));
+        }
+      } else if (i > jngIdx && j < jngIdx) {
+        // Mis. PSE -> POK -> JNG -> BKS (berangkat dari PSE arah POK: forward = true)
+        final wrapped = [
+          ...line.stationCodes.sublist(i),
+          ...line.stationCodes.sublist(j, jngIdx + 1).reversed,
+        ];
+        if (wrapped.length < direct.length) {
+          out.add((codes: wrapped, forward: true));
+        }
+      }
+    }
+    return out;
+  }
+
+  static ({List<String> codes, bool forward}) _bestLineSegment(
+    KrlLine line,
+    String fromCode,
+    String toCode,
+  ) {
+    final cands = _lineSegmentCandidates(line, fromCode, toCode);
+    cands.sort((a, b) => a.codes.length.compareTo(b.codes.length));
+    return cands.first;
   }
 
   static String fmtDotTime(DateTime t) =>
@@ -504,7 +573,17 @@ class KrlNetwork {
     return candidates.take(count).map((e) => e.dep).toList();
   }
 
-  /// Cari rute KRL (langsung atau 1x transit via hub Manggarai / Tanah Abang / Duri / Kampung Bandan / Jatinegara).
+  static List<KrlLine> _matchingLinesSorted(String a, String b) {
+    final matching = lines.where((l) => l.stationCodes.contains(a) && l.stationCodes.contains(b)).toList();
+    matching.sort((x, y) {
+      final lenDiff = _bestLineSegment(x, a, b).codes.length.compareTo(_bestLineSegment(y, a, b).codes.length);
+      if (lenDiff != 0) return lenDiff;
+      return x.headwayMin.compareTo(y.headwayMin);
+    });
+    return matching;
+  }
+
+  /// Cari rute KRL (langsung, 1x transit, atau fallback 2x transit antar hub Jabodetabek).
   static List<KrlRouteOption> searchKrlRoutes(
     String fromCode,
     String toCode, {
@@ -518,56 +597,54 @@ class KrlNetwork {
     final refMin = start.hour * 60 + start.minute;
     final options = <KrlRouteOption>[];
 
-    // 1. Evaluasi semua jalur langsung yang menghubungkan asal & tujuan.
+    // 1. Evaluasi semua jalur langsung (termasuk lintasan pendek Cikarang Loop).
     final directLines =
         lines.where((l) => l.stationCodes.contains(fromCode) && l.stationCodes.contains(toCode)).toList();
 
     for (final line in directLines) {
-      final i = line.stationCodes.indexOf(fromCode);
-      final j = line.stationCodes.indexOf(toCode);
-      final forward = i < j;
-      final segCodes = forward
-          ? line.stationCodes.sublist(i, j + 1)
-          : line.stationCodes.sublist(j, i + 1).reversed.toList();
-      final km = double.parse(_segmentTrackKm(segCodes).toStringAsFixed(1));
-      final durMin = _segmentDurationMin(line, segCodes);
-      final dirName = stations[forward ? line.stationCodes.last : line.stationCodes.first]?.name ?? '';
+      for (final seg in _lineSegmentCandidates(line, fromCode, toCode)) {
+        final segCodes = seg.codes;
+        final forward = seg.forward;
+        final km = double.parse(_segmentTrackKm(segCodes).toStringAsFixed(1));
+        final durMin = _segmentDurationMin(line, segCodes);
+        final dirName = stations[forward ? line.stationCodes.last : line.stationCodes.first]?.name ?? '';
 
-      final ups = _upcomingScheduleDepartures(
-        line,
-        fromCode,
-        forward: forward,
-        fromMinOfDay: refMin,
-        count: 4,
-      );
-      for (final u in ups) {
-        final dep = start.add(Duration(minutes: u.waitMin));
-        final arr = dep.add(Duration(minutes: durMin));
-        options.add(KrlRouteOption(
-          departureTime: fmtDotTime(dep),
-          arrivalTime: fmtDotTime(arr),
-          durationMin: durMin,
-          minutesUntil: u.waitMin,
-          transitCount: 0,
-          transitStationName: null,
-          km: km,
-          fareRp: officialKrlFare(km, region: fromSt.region),
-          legs: [
-            KrlRouteLeg(
-              lineName: line.fullName,
-              direction: 'arah $dirName',
-              colorHex: line.colorHex,
-              fromCode: fromCode,
-              fromName: fromSt.name,
-              toCode: toCode,
-              toName: toSt.name,
-              departureTime: fmtDotTime(dep),
-              arrivalTime: fmtDotTime(arr),
-              stationCodes: segCodes,
-              km: km,
-            ),
-          ],
-        ));
+        final ups = _upcomingScheduleDepartures(
+          line,
+          fromCode,
+          forward: forward,
+          fromMinOfDay: refMin,
+          count: 4,
+        );
+        for (final u in ups) {
+          final dep = start.add(Duration(minutes: u.waitMin));
+          final arr = dep.add(Duration(minutes: durMin));
+          options.add(KrlRouteOption(
+            departureTime: fmtDotTime(dep),
+            arrivalTime: fmtDotTime(arr),
+            durationMin: durMin,
+            minutesUntil: u.waitMin,
+            transitCount: 0,
+            transitStationName: null,
+            km: km,
+            fareRp: officialKrlFare(km, region: fromSt.region),
+            legs: [
+              KrlRouteLeg(
+                lineName: line.fullName,
+                direction: 'arah $dirName',
+                colorHex: line.colorHex,
+                fromCode: fromCode,
+                fromName: fromSt.name,
+                toCode: toCode,
+                toName: toSt.name,
+                departureTime: fmtDotTime(dep),
+                arrivalTime: fmtDotTime(arr),
+                stationCodes: segCodes,
+                km: km,
+              ),
+            ],
+          ));
+        }
       }
     }
 
@@ -587,50 +664,34 @@ class KrlNetwork {
       return deduped.take(6).toList();
     }
 
-    // 2. Evaluasi seluruh hub transit resmi di Jabodetabek untuk mencari rute transit tercepat.
-    const hubs = ['MRI', 'THB', 'DU', 'KPB', 'JNG', 'CTA'];
+    // 2. Evaluasi seluruh hub transit resmi di Jabodetabek (termasuk JAKK untuk Lin Tanjung Priok <-> Bogor).
+    const hubs = ['MRI', 'THB', 'DU', 'KPB', 'JNG', 'CTA', 'JAKK'];
+    const minWalkMin = 4;
+
     for (final hubCode in hubs) {
       if (hubCode == fromCode || hubCode == toCode) continue;
-      final l1 = lines.where((l) => l.stationCodes.contains(fromCode) && l.stationCodes.contains(hubCode)).toList();
-      final l2 = lines.where((l) => l.stationCodes.contains(hubCode) && l.stationCodes.contains(toCode)).toList();
+      final l1 = _matchingLinesSorted(fromCode, hubCode);
+      final l2 = _matchingLinesSorted(hubCode, toCode);
       if (l1.isEmpty || l2.isEmpty) continue;
-
-      l1.sort((a, b) => (a.stationCodes.indexOf(fromCode) - a.stationCodes.indexOf(hubCode))
-          .abs()
-          .compareTo((b.stationCodes.indexOf(fromCode) - b.stationCodes.indexOf(hubCode)).abs()));
-      l2.sort((a, b) => (a.stationCodes.indexOf(hubCode) - a.stationCodes.indexOf(toCode))
-          .abs()
-          .compareTo((b.stationCodes.indexOf(hubCode) - b.stationCodes.indexOf(toCode)).abs()));
 
       final line1 = l1.first;
       final line2 = l2.first;
       final hubSt = stations[hubCode]!;
-      final i1 = line1.stationCodes.indexOf(fromCode);
-      final j1 = line1.stationCodes.indexOf(hubCode);
-      final fwd1 = i1 < j1;
-      final seg1 = fwd1
-          ? line1.stationCodes.sublist(i1, j1 + 1)
-          : line1.stationCodes.sublist(j1, i1 + 1).reversed.toList();
+      final s1 = _bestLineSegment(line1, fromCode, hubCode);
+      final s2 = _bestLineSegment(line2, hubCode, toCode);
 
-      final i2 = line2.stationCodes.indexOf(hubCode);
-      final j2 = line2.stationCodes.indexOf(toCode);
-      final fwd2 = i2 < j2;
-      final seg2 = fwd2
-          ? line2.stationCodes.sublist(i2, j2 + 1)
-          : line2.stationCodes.sublist(j2, i2 + 1).reversed.toList();
-
-      final km1 = double.parse(_segmentTrackKm(seg1).toStringAsFixed(1));
-      final km2 = double.parse(_segmentTrackKm(seg2).toStringAsFixed(1));
+      final km1 = double.parse(_segmentTrackKm(s1.codes).toStringAsFixed(1));
+      final km2 = double.parse(_segmentTrackKm(s2.codes).toStringAsFixed(1));
       final totalKm = double.parse((km1 + km2).toStringAsFixed(1));
-      final d1 = _segmentDurationMin(line1, seg1);
-      final d2 = _segmentDurationMin(line2, seg2);
-      final dir1 = stations[fwd1 ? line1.stationCodes.last : line1.stationCodes.first]?.name ?? '';
-      final dir2 = stations[fwd2 ? line2.stationCodes.last : line2.stationCodes.first]?.name ?? '';
+      final d1 = _segmentDurationMin(line1, s1.codes);
+      final d2 = _segmentDurationMin(line2, s2.codes);
+      final dir1 = stations[s1.forward ? line1.stationCodes.last : line1.stationCodes.first]?.name ?? '';
+      final dir2 = stations[s2.forward ? line2.stationCodes.last : line2.stationCodes.first]?.name ?? '';
 
       final leg1Ups = _upcomingScheduleDepartures(
         line1,
         fromCode,
-        forward: fwd1,
+        forward: s1.forward,
         fromMinOfDay: refMin,
         count: 3,
       );
@@ -639,11 +700,10 @@ class KrlNetwork {
         final dep1 = start.add(Duration(minutes: u1.waitMin));
         final arr1 = dep1.add(Duration(minutes: d1));
         final arr1MinOfDay = (refMin + u1.waitMin + d1) % 1440;
-        const minWalkMin = 4;
         final leg2Ups = _upcomingScheduleDepartures(
           line2,
           hubCode,
-          forward: fwd2,
+          forward: s2.forward,
           fromMinOfDay: (arr1MinOfDay + minWalkMin) % 1440,
           count: 1,
         );
@@ -673,7 +733,7 @@ class KrlNetwork {
               toName: hubSt.name,
               departureTime: fmtDotTime(dep1),
               arrivalTime: fmtDotTime(arr1),
-              stationCodes: seg1,
+              stationCodes: s1.codes,
               km: km1,
             ),
             KrlRouteLeg(
@@ -686,11 +746,143 @@ class KrlNetwork {
               toName: toSt.name,
               departureTime: fmtDotTime(dep2),
               arrivalTime: fmtDotTime(arr2),
-              stationCodes: seg2,
+              stationCodes: s2.codes,
               km: km2,
             ),
           ],
         ));
+      }
+    }
+
+    if (options.isNotEmpty) {
+      options.sort((a, b) {
+        final arrDiff = (a.minutesUntil + a.durationMin).compareTo(b.minutesUntil + b.durationMin);
+        if (arrDiff != 0) return arrDiff;
+        return a.km.compareTo(b.km);
+      });
+      return options.take(6).toList();
+    }
+
+    // 3. Fallback 2x transit (mis. Bogor -> MRI -> THB -> Rangkasbitung atau Bogor -> MRI -> DU -> Tangerang).
+    for (final h1 in hubs) {
+      if (h1 == fromCode || h1 == toCode) continue;
+      final l1 = _matchingLinesSorted(fromCode, h1);
+      if (l1.isEmpty) continue;
+      for (final h2 in hubs) {
+        if (h2 == fromCode || h2 == toCode || h2 == h1) continue;
+        final l2 = _matchingLinesSorted(h1, h2);
+        final l3 = _matchingLinesSorted(h2, toCode);
+        if (l2.isEmpty || l3.isEmpty) continue;
+
+        final line1 = l1.first;
+        final line2 = l2.first;
+        final line3 = l3.first;
+        final h1St = stations[h1]!;
+        final h2St = stations[h2]!;
+        final s1 = _bestLineSegment(line1, fromCode, h1);
+        final s2 = _bestLineSegment(line2, h1, h2);
+        final s3 = _bestLineSegment(line3, h2, toCode);
+
+        final km1 = double.parse(_segmentTrackKm(s1.codes).toStringAsFixed(1));
+        final km2 = double.parse(_segmentTrackKm(s2.codes).toStringAsFixed(1));
+        final km3 = double.parse(_segmentTrackKm(s3.codes).toStringAsFixed(1));
+        final totalKm = double.parse((km1 + km2 + km3).toStringAsFixed(1));
+        final d1 = _segmentDurationMin(line1, s1.codes);
+        final d2 = _segmentDurationMin(line2, s2.codes);
+        final d3 = _segmentDurationMin(line3, s3.codes);
+        final dir1 = stations[s1.forward ? line1.stationCodes.last : line1.stationCodes.first]?.name ?? '';
+        final dir2 = stations[s2.forward ? line2.stationCodes.last : line2.stationCodes.first]?.name ?? '';
+        final dir3 = stations[s3.forward ? line3.stationCodes.last : line3.stationCodes.first]?.name ?? '';
+
+        final leg1Ups = _upcomingScheduleDepartures(
+          line1,
+          fromCode,
+          forward: s1.forward,
+          fromMinOfDay: refMin,
+          count: 2,
+        );
+        for (final u1 in leg1Ups) {
+          final dep1 = start.add(Duration(minutes: u1.waitMin));
+          final arr1 = dep1.add(Duration(minutes: d1));
+          final arr1Min = (refMin + u1.waitMin + d1) % 1440;
+          final leg2Ups = _upcomingScheduleDepartures(
+            line2,
+            h1,
+            forward: s2.forward,
+            fromMinOfDay: (arr1Min + minWalkMin) % 1440,
+            count: 1,
+          );
+          if (leg2Ups.isEmpty) continue;
+          final wait1 = minWalkMin + leg2Ups.first.waitMin;
+          final dep2 = arr1.add(Duration(minutes: wait1));
+          final arr2 = dep2.add(Duration(minutes: d2));
+          final arr2Min = (arr1Min + wait1 + d2) % 1440;
+
+          final leg3Ups = _upcomingScheduleDepartures(
+            line3,
+            h2,
+            forward: s3.forward,
+            fromMinOfDay: (arr2Min + minWalkMin) % 1440,
+            count: 1,
+          );
+          if (leg3Ups.isEmpty) continue;
+          final wait2 = minWalkMin + leg3Ups.first.waitMin;
+          final dep3 = arr2.add(Duration(minutes: wait2));
+          final arr3 = dep3.add(Duration(minutes: d3));
+          final totalDur = d1 + wait1 + d2 + wait2 + d3;
+
+          options.add(KrlRouteOption(
+            departureTime: fmtDotTime(dep1),
+            arrivalTime: fmtDotTime(arr3),
+            durationMin: totalDur,
+            minutesUntil: u1.waitMin,
+            transitCount: 2,
+            transitStationName: '${h1St.name} & ${h2St.name}',
+            km: totalKm,
+            fareRp: officialKrlFare(totalKm, region: fromSt.region),
+            legs: [
+              KrlRouteLeg(
+                lineName: line1.fullName,
+                direction: 'arah $dir1',
+                colorHex: line1.colorHex,
+                fromCode: fromCode,
+                fromName: fromSt.name,
+                toCode: h1,
+                toName: h1St.name,
+                departureTime: fmtDotTime(dep1),
+                arrivalTime: fmtDotTime(arr1),
+                stationCodes: s1.codes,
+                km: km1,
+              ),
+              KrlRouteLeg(
+                lineName: line2.fullName,
+                direction: 'arah $dir2',
+                colorHex: line2.colorHex,
+                fromCode: h1,
+                fromName: h1St.name,
+                toCode: h2,
+                toName: h2St.name,
+                departureTime: fmtDotTime(dep2),
+                arrivalTime: fmtDotTime(arr2),
+                stationCodes: s2.codes,
+                km: km2,
+              ),
+              KrlRouteLeg(
+                lineName: line3.fullName,
+                direction: 'arah $dir3',
+                colorHex: line3.colorHex,
+                fromCode: h2,
+                fromName: h2St.name,
+                toCode: toCode,
+                toName: toSt.name,
+                departureTime: fmtDotTime(dep3),
+                arrivalTime: fmtDotTime(arr3),
+                stationCodes: s3.codes,
+                km: km3,
+              ),
+            ],
+          ));
+        }
       }
     }
 
