@@ -44,23 +44,10 @@ class _LiveMapPageState extends State<LiveMapPage> {
 
   void _loadIntercityList() {
     try {
-      // Gunakan daftar layanan populer dari GAPEKA
-      final res = TkCore.instance().call('searchRoutes', {'from': 'GMR', 'to': 'CN', 'limit': 50});
-      final res2 = TkCore.instance().call('searchRoutes', {'from': 'PSE', 'to': 'SBI', 'limit': 50});
-      final res3 = TkCore.instance().call('searchRoutes', {'from': 'BD', 'to': 'SLO', 'limit': 50});
-      final seen = <String>{};
-      final all = <Map<String, dynamic>>[];
-      for (final item in [
-        ...(res['items'] as List),
-        ...(res2['items'] as List),
-        ...(res3['items'] as List),
-      ]) {
-        final m = item as Map<String, dynamic>;
-        final id = m['id'] as String;
-        if (seen.add(id)) all.add(m);
-      }
-      all.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-      _intercityServices = all;
+      final res = TkCore.instance().call('listServices', {'limit': 300});
+      final items = (res['items'] as List).cast<Map<String, dynamic>>();
+      items.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+      _intercityServices = items;
     } catch (_) {}
   }
 
@@ -244,6 +231,19 @@ class _LiveMapPageState extends State<LiveMapPage> {
             ))
         .toList();
 
+    LatLng? activeMarkerPos;
+    if (activeTrip != null && activeTrip.stationCodes.isNotEmpty) {
+      final code = activeTrip.stationCodes[
+          activeTrip.currentIndex.clamp(0, activeTrip.stationCodes.length - 1)];
+      final ic = activeTrip.stationCoords?[code];
+      if (ic != null) {
+        activeMarkerPos = LatLng(ic.$1, ic.$2);
+      } else {
+        final krl = KrlNetwork.stations[code];
+        if (krl != null) activeMarkerPos = LatLng(krl.lat, krl.lon);
+      }
+    }
+
     return SafeArea(
       bottom: false,
       child: Stack(
@@ -277,11 +277,23 @@ class _LiveMapPageState extends State<LiveMapPage> {
                                 (st['lat'] as num).toDouble(), (st['lon'] as num).toDouble()),
                             width: 18,
                             height: 18,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: c.accent,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
+                            child: GestureDetector(
+                              onTap: () {
+                                final stName = st['name'] ?? st['code'] ?? '';
+                                final stCode = st['code'] ?? '';
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text('Stasiun $stName ($stCode)'),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: c.accent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 2),
+                                ),
                               ),
                             ),
                           ))
@@ -306,16 +318,11 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     ),
                   ],
                 ),
-              if (activeTrip != null &&
-                  KrlNetwork.stations.containsKey(
-                      activeTrip.stationCodes[activeTrip.currentIndex.clamp(0, activeTrip.stationCodes.length - 1)]))
+              if (activeMarkerPos != null)
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: LatLng(
-                        KrlNetwork.stations[activeTrip.stationCodes[activeTrip.currentIndex.clamp(0, activeTrip.stationCodes.length - 1)]]!.lat,
-                        KrlNetwork.stations[activeTrip.stationCodes[activeTrip.currentIndex.clamp(0, activeTrip.stationCodes.length - 1)]]!.lon,
-                      ),
+                      point: activeMarkerPos,
                       width: 42,
                       height: 42,
                       child: Container(

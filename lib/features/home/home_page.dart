@@ -311,9 +311,11 @@ class _HomePageState extends State<HomePage> {
                   ),
                   Row(
                     children: [
-                      Text('Kereta berikutnya',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                      const Spacer(),
+                      Expanded(
+                        child: Text('Kereta berikutnya',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textSecondary)),
+                      ),
+                      const SizedBox(width: 8),
                       const SkPillBadge(
                         label: 'Berdasarkan jadwal',
                         icon: Icons.calendar_today_rounded,

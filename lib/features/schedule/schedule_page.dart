@@ -27,6 +27,8 @@ class _SchedulePageState extends State<SchedulePage> {
     List<KrlDeparture> krlDeps = [];
     List<Map<String, dynamic>> intercityDeps = [];
     String stationTitle = krlSt.name;
+    double originLat = krlSt.lat;
+    double originLon = krlSt.lon;
 
     if (!_intercity) {
       krlDeps = KrlNetwork.nextDepartures(krlSt.code, count: 14);
@@ -39,10 +41,13 @@ class _SchedulePageState extends State<SchedulePage> {
           'limit': 30,
         });
         intercityDeps = (res['items'] as List).cast<Map<String, dynamic>>();
-        final stRes = TkCore.instance().call('searchStations', {'q': stCode, 'limit': 1});
-        final stItems = (stRes['items'] as List).cast<Map<String, dynamic>>();
-        if (stItems.isNotEmpty) stationTitle = stItems.first['name'] as String;
-      } catch (_) {}
+        final stInfo = TkCore.instance().call('stationInfo', {'code': stCode});
+        stationTitle = (stInfo['name'] as String?) ?? stationTitle;
+        originLat = (stInfo['lat'] as num?)?.toDouble() ?? originLat;
+        originLon = (stInfo['lon'] as num?)?.toDouble() ?? originLon;
+      } catch (_) {
+        stationTitle = stCode;
+      }
     }
 
     return SafeArea(
@@ -85,9 +90,16 @@ class _SchedulePageState extends State<SchedulePage> {
                     isRightSelected: _intercity,
                     onChanged: (v) {
                       setState(() => _intercity = v);
-                      if (v && KrlNetwork.stations.containsKey(stCode) && stCode == 'BKS') {
-                        state.setScheduleStation('CN');
-                      } else if (!v && !KrlNetwork.stations.containsKey(stCode)) {
+                      if (v) {
+                        var hasGapeka = false;
+                        try {
+                          TkCore.instance().call('stationInfo', {'code': stCode});
+                          hasGapeka = true;
+                        } catch (_) {}
+                        if (!hasGapeka || stCode == 'BKS') {
+                          state.setScheduleStation('CN');
+                        }
+                      } else if (!KrlNetwork.stations.containsKey(stCode)) {
                         state.setScheduleStation('BKS');
                       }
                     },
@@ -181,11 +193,13 @@ class _SchedulePageState extends State<SchedulePage> {
             // Header Keberangkatan berikutnya
             Row(
               children: [
-                Text(
-                  'Keberangkatan berikutnya',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
+                Expanded(
+                  child: Text(
+                    'Keberangkatan berikutnya',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 const SkPillBadge(
                   label: 'Berdasarkan jadwal',
                   icon: Icons.calendar_today_rounded,
@@ -208,7 +222,16 @@ class _SchedulePageState extends State<SchedulePage> {
               ),
             ] else ...[
               for (var i = 0; i < intercityDeps.length; i++)
-                _intercityDepartureCard(context, c, intercityDeps[i], i == 0, stationTitle),
+                _intercityDepartureCard(
+                  context,
+                  c,
+                  intercityDeps[i],
+                  i == 0,
+                  stCode,
+                  stationTitle,
+                  originLat,
+                  originLon,
+                ),
             ],
           ],
         ),
@@ -310,9 +333,13 @@ class _SchedulePageState extends State<SchedulePage> {
     SkColors c,
     Map<String, dynamic> item,
     bool isNext,
+    String originCode,
     String originName,
+    double originLat,
+    double originLon,
   ) {
     final dep = (item['departure'] as String? ?? '--:--').replaceAll(':', '.');
+    final destCode = item['destination'] as String? ?? '';
     final dest = item['destinationName'] as String? ?? '';
     final ka = item['ka'] as String? ?? '';
     final name = item['name'] as String? ?? '';
@@ -326,6 +353,38 @@ class _SchedulePageState extends State<SchedulePage> {
       padding: const EdgeInsets.only(bottom: 10),
       child: SkCard(
         color: isNext ? c.primarySoft : c.surface,
+        onTap: destCode.isEmpty
+            ? null
+            : () {
+                var destLat = originLat;
+                var destLon = originLon;
+                try {
+                  final st = TkCore.instance().call('stationInfo', {'code': destCode});
+                  destLat = (st['lat'] as num?)?.toDouble() ?? destLat;
+                  destLon = (st['lon'] as num?)?.toDouble() ?? destLon;
+                } catch (_) {}
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => TripSearchPage(
+                      initialIntercity: true,
+                      initialFrom: PickedStation(
+                        code: originCode,
+                        name: originName,
+                        subtitle: originCode,
+                        lat: originLat,
+                        lon: originLon,
+                      ),
+                      initialTo: PickedStation(
+                        code: destCode,
+                        name: dest.isEmpty ? destCode : dest,
+                        subtitle: destCode,
+                        lat: destLat,
+                        lon: destLon,
+                      ),
+                    ),
+                  ),
+                );
+              },
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

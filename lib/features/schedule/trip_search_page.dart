@@ -221,7 +221,16 @@ class _TripSearchPageState extends State<TripSearchPage> {
                                     title: 'Pilih stasiun asal',
                                     intercityMode: _intercity,
                                   );
-                                  if (p != null) setState(() => _from = p);
+                                  if (p != null) {
+                                    setState(() => _from = p);
+                                    if (_searched) {
+                                      if (_from.code != _to.code) {
+                                        _search();
+                                      } else {
+                                        setState(() => _searched = false);
+                                      }
+                                    }
+                                  }
                                 }),
                                 const SizedBox(height: 8),
                                 _stationRow(c, 'Ke', _to.name, () async {
@@ -230,7 +239,16 @@ class _TripSearchPageState extends State<TripSearchPage> {
                                     title: 'Pilih stasiun tujuan',
                                     intercityMode: _intercity,
                                   );
-                                  if (p != null) setState(() => _to = p);
+                                  if (p != null) {
+                                    setState(() => _to = p);
+                                    if (_searched) {
+                                      if (_from.code != _to.code) {
+                                        _search();
+                                      } else {
+                                        setState(() => _searched = false);
+                                      }
+                                    }
+                                  }
                                 }),
                               ],
                             ),
@@ -508,16 +526,6 @@ class _TripSearchPageState extends State<TripSearchPage> {
     final name = r['name'] as String? ?? '';
     final ka = r['runId'] as String? ?? '';
     final svcId = r['id'] as String?;
-    final resolved = resolveIntercityRoute(
-      fromCode: _from.code,
-      toCode: _to.code,
-      serviceId: svcId,
-      runId: ka,
-      fallbackLineName: ka.isEmpty ? name : 'KA $ka • $name',
-      fallbackDep: dep,
-      fallbackArr: arr,
-      fallbackKm: km.toDouble(),
-    );
 
     final opt = KrlRouteOption(
       departureTime: dep,
@@ -539,7 +547,7 @@ class _TripSearchPageState extends State<TripSearchPage> {
           toName: _to.name,
           departureTime: dep,
           arrivalTime: arr,
-          stationCodes: resolved?.stationCodes ?? [_from.code, _to.code],
+          stationCodes: [_from.code, _to.code],
           km: double.parse(km.toStringAsFixed(1)),
         ),
       ],
@@ -564,6 +572,8 @@ class _TripSearchPageState extends State<TripSearchPage> {
               toName: _to.name,
               option: opt,
               isIntercity: true,
+              serviceId: svcId,
+              runId: ka,
             ),
           ),
         ),
@@ -648,6 +658,8 @@ class TripDetailPage extends StatefulWidget {
     required this.toName,
     required this.option,
     this.isIntercity = false,
+    this.serviceId,
+    this.runId,
   });
 
   final String fromCode;
@@ -656,6 +668,8 @@ class TripDetailPage extends StatefulWidget {
   final String toName;
   final KrlRouteOption option;
   final bool isIntercity;
+  final String? serviceId;
+  final String? runId;
 
   @override
   State<TripDetailPage> createState() => _TripDetailPageState();
@@ -664,6 +678,24 @@ class TripDetailPage extends StatefulWidget {
 class _TripDetailPageState extends State<TripDetailPage> {
   bool _expandedStops = false;
   final _finalDestCtrl = TextEditingController();
+  IntercityResolvedRoute? _resolvedIntercity;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isIntercity) {
+      _resolvedIntercity = resolveIntercityRoute(
+        fromCode: widget.fromCode,
+        toCode: widget.toCode,
+        serviceId: widget.serviceId,
+        runId: widget.runId,
+        fallbackLineName: widget.option.legs.first.lineName,
+        fallbackDep: widget.option.departureTime,
+        fallbackArr: widget.option.arrivalTime,
+        fallbackKm: widget.option.km,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -687,12 +719,27 @@ class _TripDetailPageState extends State<TripDetailPage> {
     final state = AppStateScope.of(context);
     final isFav = state.isRouteFavorite(widget.fromCode, widget.toCode);
     final opt = widget.option;
-    final allCodes = opt.legs.expand((l) => l.stationCodes).toList();
+    final allCodes = widget.isIntercity && _resolvedIntercity != null
+        ? _resolvedIntercity!.stationCodes
+        : opt.legs.expand((l) => l.stationCodes).toList();
     final uniqueCodes = <String>[];
-    for (final cd in allCodes) {
-      if (uniqueCodes.isEmpty || uniqueCodes.last != cd) uniqueCodes.add(cd);
+    final transitIndices = <int>{};
+    if (widget.isIntercity && _resolvedIntercity != null) {
+      for (final cd in allCodes) {
+        if (uniqueCodes.isEmpty || uniqueCodes.last != cd) uniqueCodes.add(cd);
+      }
+    } else {
+      for (var legIdx = 0; legIdx < opt.legs.length; legIdx++) {
+        final leg = opt.legs[legIdx];
+        for (final cd in leg.stationCodes) {
+          if (uniqueCodes.isEmpty || uniqueCodes.last != cd) uniqueCodes.add(cd);
+        }
+        if (legIdx < opt.legs.length - 1 && uniqueCodes.length > 1) {
+          transitIndices.add(uniqueCodes.length - 1);
+        }
+      }
     }
-    final transitIdx = opt.transitCount > 0 ? opt.legs.first.stationCodes.length - 1 : null;
+    final transitIdx = transitIndices.isNotEmpty ? transitIndices.first : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -726,15 +773,17 @@ class _TripDetailPageState extends State<TripDetailPage> {
                           children: [
                             const SkRouteDots(height: 22),
                             const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(widget.fromName,
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                                const SizedBox(height: 6),
-                                Text(widget.toName,
-                                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
-                              ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(widget.fromName,
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                  const SizedBox(height: 6),
+                                  Text(widget.toName,
+                                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary)),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -787,7 +836,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
 
                   for (var i = 0; i < opt.legs.length; i++) ...[
                     _legBlock(opt.legs[i], c),
-                    if (i == 0 && opt.transitStationName != null)
+                    if (i < opt.legs.length - 1)
                       Container(
                         margin: const EdgeInsets.only(left: 48, top: 8, bottom: 12),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -799,12 +848,14 @@ class _TripDetailPageState extends State<TripDetailPage> {
                           children: [
                             Icon(Icons.compare_arrows_rounded, size: 17, color: c.badgeAmberFg),
                             const SizedBox(width: 8),
-                            Text(
-                              'Transit di ${opt.transitStationName}.',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                                color: c.textPrimary,
+                            Expanded(
+                              child: Text(
+                                'Transit di ${opt.legs[i].toName}.',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                  color: c.textPrimary,
+                                ),
                               ),
                             ),
                           ],
@@ -825,7 +876,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
                               uniqueCodes[i],
                               i == 0,
                               i == uniqueCodes.length - 1,
-                              transitIdx == i,
+                              transitIndices.contains(i),
                               c,
                             )
                         else ...[
@@ -852,8 +903,9 @@ class _TripDetailPageState extends State<TripDetailPage> {
                                 ),
                               ),
                             ),
-                          if (transitIdx != null && transitIdx > 0 && transitIdx < uniqueCodes.length - 1)
-                            _stopLine(uniqueCodes[transitIdx], false, false, true, c),
+                          for (final tIdx in transitIndices)
+                            if (tIdx > 0 && tIdx < uniqueCodes.length - 1)
+                              _stopLine(uniqueCodes[tIdx], false, false, true, c),
                           _stopLine(uniqueCodes.last, false, true, false, c),
                         ],
                       ],
@@ -946,10 +998,10 @@ class _TripDetailPageState extends State<TripDetailPage> {
               label: 'Mulai perjalanan',
               icon: Icons.near_me_rounded,
               onPressed: () {
-                final names = resolveStationNames(uniqueCodes);
-                final resolvedCoords = widget.isIntercity
-                    ? resolveIntercityRoute(fromCode: widget.fromCode, toCode: widget.toCode)?.stationCoords
-                    : null;
+                final names = (widget.isIntercity && _resolvedIntercity != null)
+                    ? _resolvedIntercity!.stationNames
+                    : resolveStationNames(uniqueCodes);
+                final resolvedCoords = widget.isIntercity ? _resolvedIntercity?.stationCoords : null;
                 final session = ActiveTripSession(
                   fromCode: widget.fromCode,
                   fromName: widget.fromName,

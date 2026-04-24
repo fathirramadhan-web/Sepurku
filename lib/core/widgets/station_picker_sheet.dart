@@ -67,7 +67,7 @@ class _StationPickerSheetState extends State<_StationPickerSheet> {
     final q = _ctrl.text.trim().toLowerCase();
     if (widget.intercityMode) {
       try {
-        final res = TkCore.instance().call('searchStations', {'q': q, 'limit': 120});
+        final res = TkCore.instance().call('searchStations', {'q': q, 'limit': 300});
         final list = (res['items'] as List).cast<Map<String, dynamic>>();
         setState(() {
           _items = list

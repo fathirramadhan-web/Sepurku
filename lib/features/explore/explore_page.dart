@@ -51,7 +51,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
-                  value: category,
+                  initialValue: category,
                   decoration: const InputDecoration(labelText: 'Kategori', border: OutlineInputBorder()),
                   items: const [
                     DropdownMenuItem(value: 'Kuliner', child: Text('Kuliner')),
@@ -241,6 +241,7 @@ class _ExplorePageState extends State<ExplorePage> {
                                 height: 140,
                                 width: double.infinity,
                                 fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
                               ),
                             ),
                           ),
@@ -473,9 +474,11 @@ class StationDetailPage extends StatelessWidget {
             const SizedBox(height: 18),
             Row(
               children: [
-                Text('Keberangkatan berikutnya',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                const Spacer(),
+                Expanded(
+                  child: Text('Keberangkatan berikutnya',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                ),
+                const SizedBox(width: 8),
                 const SkPillBadge(
                   label: 'Berdasarkan jadwal',
                   icon: Icons.calendar_today_rounded,
