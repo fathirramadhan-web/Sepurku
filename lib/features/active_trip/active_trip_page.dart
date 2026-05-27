@@ -167,7 +167,7 @@ class ActiveTripScreen extends StatelessWidget {
                                             color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
                                     Text('ke ${trip.toName}',
                                         style: TextStyle(
-                                            color: Colors.white.withOpacity(0.82), fontSize: 13)),
+                                            color: Colors.white.withValues(alpha: 0.82), fontSize: 13)),
                                   ],
                                 ),
                               ],
@@ -176,7 +176,7 @@ class ActiveTripScreen extends StatelessWidget {
                             Row(
                               children: [
                                 Text('Estimasi tiba • jadwal',
-                                    style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12.5)),
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12.5)),
                                 const Spacer(),
                                 Text(trip.etaText,
                                     style: const TextStyle(
@@ -191,7 +191,7 @@ class ActiveTripScreen extends StatelessWidget {
                                 Container(
                                   height: 6,
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.25),
+                                    color: Colors.white.withValues(alpha: 0.25),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                 ),
@@ -220,8 +220,10 @@ class ActiveTripScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'Stasiun saat ini: ${trip.currentStationName}',
-                              style: TextStyle(color: Colors.white.withOpacity(0.86), fontSize: 13),
+                              trip.stationsLeft == 0
+                                  ? 'Tiba di stasiun tujuan: ${trip.toName}'
+                                  : 'Stasiun saat ini: ${trip.currentStationName}',
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.86), fontSize: 13),
                             ),
                             const SizedBox(height: 14),
                             Row(
@@ -241,15 +243,18 @@ class ActiveTripScreen extends StatelessWidget {
                                       style: TextStyle(color: Colors.white, fontSize: 12.5)),
                                 ),
                                 InkWell(
-                                  onTap: state.advanceStationStep,
+                                  onTap: trip.stationsLeft > 0 ? state.advanceStationStep : null,
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withOpacity(0.16),
+                                      color: Colors.white.withValues(
+                                        alpha: trip.stationsLeft > 0 ? 0.16 : 0.08,
+                                      ),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: const Text('Stasiun +1',
-                                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    child: Text(
+                                        trip.stationsLeft > 0 ? 'Stasiun +1' : 'Sudah tiba',
+                                        style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700)),
                                   ),
                                 ),
                               ],
@@ -431,7 +436,7 @@ class ActiveTripScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 11.5)),
+            Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 11.5)),
             const SizedBox(height: 2),
             Text(value,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14.5)),
@@ -545,15 +550,17 @@ class TripCompleteScreen extends StatelessWidget {
                       children: [
                         const SkRouteDots(height: 22),
                         const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(record.fromName,
-                                style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                            const SizedBox(height: 6),
-                            Text(record.toName,
-                                style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                          ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(record.fromName,
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
+                              const SizedBox(height: 6),
+                              Text(record.toName,
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
+                            ],
+                          ),
                         ),
                       ],
                     ),

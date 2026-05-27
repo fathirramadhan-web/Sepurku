@@ -1,11 +1,14 @@
 package id.sepurku.sepurku
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.Looper
@@ -28,9 +31,28 @@ class ActiveTripLocationService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        if (!hasLocationPermission(this)) {
+            Log.w(TAG, "Izin lokasi belum diberikan; service tidak dimulai")
+            stopSelf()
+            return
+        }
         fused = LocationServices.getFusedLocationProviderClient(this)
         createChannel()
-        startForeground(NOTIF_ID, buildNotification())
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIF_ID,
+                    buildNotification(),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                )
+            } else {
+                startForeground(NOTIF_ID, buildNotification())
+            }
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Gagal mulai foreground location service: ${e.message}")
+            stopSelf()
+            return
+        }
         callback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
@@ -44,6 +66,7 @@ class ActiveTripLocationService : Service() {
             fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
         } catch (e: SecurityException) {
             Log.w(TAG, "Lokasi ditolak: ${e.message}")
+            stopSelf()
         }
     }
 
@@ -52,7 +75,9 @@ class ActiveTripLocationService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        try { fused.removeLocationUpdates(callback) } catch (_: Exception) {}
+        if (::callback.isInitialized) {
+            try { fused.removeLocationUpdates(callback) } catch (_: Exception) {}
+        }
         super.onDestroy()
     }
 
@@ -87,7 +112,20 @@ class ActiveTripLocationService : Service() {
         private const val UPDATE_INTERVAL_MS = 10_000L
         private const val MIN_INTERVAL_MS = 5_000L
 
+        private fun hasLocationPermission(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+            val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+            val coarse = context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED
+            return fine || coarse
+        }
+
         fun start(context: Context) {
+            if (!hasLocationPermission(context)) {
+                Log.w(TAG, "Lewati startForegroundService: izin lokasi belum diberikan")
+                return
+            }
             val intent = Intent(context, ActiveTripLocationService::class.java)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)

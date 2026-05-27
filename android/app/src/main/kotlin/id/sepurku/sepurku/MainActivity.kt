@@ -117,4 +117,10 @@ class MainActivity : FlutterActivity() {
         }
         android.util.Log.d("WidgetBridge", "updateWidget $widgetId ids=${ids.contentToString()}")
     }
+
+    override fun onDestroy() {
+        locationSink = null
+        activitySink = null
+        super.onDestroy()
+    }
 }

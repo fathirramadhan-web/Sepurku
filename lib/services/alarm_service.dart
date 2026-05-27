@@ -110,6 +110,17 @@ class AlarmService {
     }
   }
 
+  Future<bool> requestNotificationsPermission() async {
+    await initialize();
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final granted = await android?.requestNotificationsPermission();
+      return granted ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Jadwalkan notifikasi reminder N menit sebelum keberangkatan.
   Future<void> scheduleAlarm({
     required int id,
@@ -130,26 +141,40 @@ class AlarmService {
       base = base.add(const Duration(days: 1));
     }
     final scheduled = tz.TZDateTime.from(base, tz.getLocation('Asia/Jakarta'));
-
-    await _plugin.zonedSchedule(
-      id,
-      'Reminder KA $kaNumber',
-      'Kereta KA $kaNumber berangkat dari $station dalam $minutesBefore menit ($departureTime)',
-      scheduled,
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'alarms',
-          'Reminder keberangkatan',
-          channelDescription: 'Notifikasi pengingat keberangkatan kereta',
-          importance: Importance.high,
-          priority: Priority.high,
-          enableVibration: true,
-        ),
-        iOS: DarwinNotificationDetails(),
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'alarms',
+        'Reminder keberangkatan',
+        channelDescription: 'Notifikasi pengingat keberangkatan kereta',
+        importance: Importance.high,
+        priority: Priority.high,
+        enableVibration: true,
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      payload: '$kaNumber|$station|$departureTime',
+      iOS: DarwinNotificationDetails(),
     );
+
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        'Reminder KA $kaNumber',
+        'Kereta KA $kaNumber berangkat dari $station dalam $minutesBefore menit ($departureTime)',
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: '$kaNumber|$station|$departureTime',
+      );
+    } on PlatformException {
+      // Android 14+ tanpa izin SCHEDULE_EXACT_ALARM: fallback ke jadwal inexact.
+      await _plugin.zonedSchedule(
+        id,
+        'Reminder KA $kaNumber',
+        'Kereta KA $kaNumber berangkat dari $station dalam $minutesBefore menit ($departureTime)',
+        scheduled,
+        details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: '$kaNumber|$station|$departureTime',
+      );
+    }
   }
 
   /// Tampilkan notifikasi langsung di perangkat untuk Anti Bablas.
@@ -223,7 +248,7 @@ class AlarmService {
     if (_ttsEngineAvailable && _ttsLang.startsWith('id')) {
       try {
         await _tts.stop();
-        final res = await _tts.speak(text);
+        final res = await _tts.speak(text).timeout(const Duration(seconds: 8), onTimeout: () => 0);
         if (res == 1) return null;
       } catch (_) {}
     }

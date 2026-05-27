@@ -442,7 +442,29 @@ class AppState extends ChangeNotifier {
 
     _seedForumPosts();
     notifyListeners();
+    unawaited(_syncHomeWidgets());
     unawaited(checkDeviceHealth());
+  }
+
+  Future<void> _syncHomeWidgets() async {
+    try {
+      final home = KrlNetwork.stations[_homeStationCode] ?? KrlNetwork.stations['BOO']!;
+      final work = KrlNetwork.stations[_workStationCode] ?? KrlNetwork.stations['SUD']!;
+      final deps = KrlNetwork.nextDepartures(home.code, count: 1);
+      final depLabel = deps.isEmpty
+          ? 'Lihat jadwal stasiun'
+          : '${deps.first.departureTime} → ${deps.first.destinationName}';
+      await WidgetBridge.instance.update(
+        widgetId: 'next_departure',
+        title: 'Stasiun ${home.name}',
+        subtitle: depLabel,
+      );
+      await WidgetBridge.instance.update(
+        widgetId: 'daily_route',
+        title: '${home.name} → ${work.name}',
+        subtitle: 'Rute harian Sepurku',
+      );
+    } catch (_) {}
   }
 
   /// Cek status jaringan internet nyata (DNS/HTTP probe), server komunitas, Peta OSM, GAPEKA, & izin GPS.
@@ -484,11 +506,14 @@ class AppState extends ChangeNotifier {
     if (online && SupabaseService.instance.isConfigured) {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 3);
       try {
-        final base = SupabaseService.instance.config.url;
-        if (base.isNotEmpty) {
+        final cfg = SupabaseService.instance.config;
+        if (cfg.url.isNotEmpty) {
           final req = await client
-              .getUrl(Uri.parse('$base/auth/v1/health'))
+              .getUrl(Uri.parse('${cfg.url}/auth/v1/health'))
               .timeout(const Duration(seconds: 3));
+          if (cfg.anonKey.isNotEmpty) {
+            req.headers.set('apikey', cfg.anonKey);
+          }
           final res = await req.close().timeout(const Duration(seconds: 3));
           await res.drain<void>();
           supaOk = res.statusCode < 500;
@@ -519,6 +544,13 @@ class AppState extends ChangeNotifier {
     _networkLatencyMs = latency ?? (online ? sw.elapsedMilliseconds : null);
     _networkLastChecked = DateTime.now();
     _checkingNetwork = false;
+    unawaited(WidgetBridge.instance.update(
+      widgetId: 'service_status',
+      title: online ? 'Sepurku Online' : 'Sepurku Offline',
+      subtitle: _gapekaStations > 0
+          ? 'GAPEKA $_gapekaStations stasiun siap'
+          : 'Jadwal lokal siap',
+    ));
     notifyListeners();
   }
 
@@ -722,6 +754,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
+    if (_activeTrip != null) {
+      await cancelActiveTrip();
+    }
     await SupabaseService.instance.signOut();
     _loggedIn = false;
     await _saveAuth();
@@ -732,9 +767,26 @@ class AppState extends ChangeNotifier {
     await signOut();
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
+    _email = '';
+    _displayName = 'Penumpang Sepurku';
+    _username = '';
+    _avatarPath = null;
+    _pendingVerifyEmail = null;
+    _pendingFullName = '';
     _history = [];
     _favoriteRoutes.clear();
+    _followingIds.clear();
+    _blockedIds.clear();
+    _notifications.clear();
+    _submittedReports.clear();
+    _homeStationCode = 'BOO';
+    _workStationCode = 'SUD';
+    _exploreStationCode = 'SUD';
+    _scheduleStationCode = 'BKS';
+    _tabIndex = 0;
     _onboardingDone = false;
+    _seedNearbyPlaces();
+    _seedForumPosts();
     notifyListeners();
   }
 
@@ -787,6 +839,7 @@ class AppState extends ChangeNotifier {
     _homeStationCode = code;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sk_home_st', code);
+    unawaited(_syncHomeWidgets());
     notifyListeners();
   }
 
@@ -794,6 +847,7 @@ class AppState extends ChangeNotifier {
     _workStationCode = code;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sk_work_st', code);
+    unawaited(_syncHomeWidgets());
     notifyListeners();
   }
 
@@ -1009,21 +1063,30 @@ class AppState extends ChangeNotifier {
     final left = trip.stationsLeft;
 
     if (!initialStart || left <= _stationsBeforeAlert) {
-      // Cek stasiun transit tepat sebelum titik transit (catat status secara sinkron lebih dulu).
-      if (trip.transitIndex != null && !trip.transitAlerted && trip.currentIndex == trip.transitIndex! - 1) {
+      // Cek stasiun transit sebelum/saat titik transit (independen agar tidak terlewati bila GPS melompat).
+      if (trip.transitIndex != null &&
+          !trip.transitAlerted &&
+          trip.currentIndex >= trip.transitIndex! - 1 &&
+          trip.currentIndex <= trip.transitIndex!) {
         trip.transitAlerted = true;
         final trName = trip.stationNames[trip.transitIndex!];
-        final msg = 'Transit di depan: Stasiun $trName (${trip.transitNote ?? "Pindah jalur"})';
+        final atTransit = trip.currentIndex == trip.transitIndex!;
+        final msg = atTransit
+            ? 'Saatnya transit di Stasiun $trName (${trip.transitNote ?? "Pindah jalur"})'
+            : 'Transit di depan: Stasiun $trName (${trip.transitNote ?? "Pindah jalur"})';
         trip.lastAlertMessage = msg;
         await _dispatchAntiBablasCue(
-          title: 'Siap Transit di $trName',
+          title: atTransit ? 'Transit Sekarang di $trName' : 'Siap Transit di $trName',
           body: msg,
-          speech: 'Perhatian, satu stasiun lagi transit di Stasiun $trName. Bersiap pindah kereta.',
+          speech: atTransit
+              ? 'Perhatian, Anda tiba di stasiun transit $trName. Silakan pindah kereta.'
+              : 'Perhatian, satu stasiun lagi transit di Stasiun $trName. Bersiap pindah kereta.',
           assetClip: 'announce_transit.mp3',
           playBell: _notifSound,
         );
         notifyListeners();
-      } else if (left <= _stationsBeforeAlert && !trip.alertedThresholds.contains(left)) {
+      }
+      if (left <= _stationsBeforeAlert && !trip.alertedThresholds.contains(left)) {
         trip.alertedThresholds.add(left);
         final isArrival = left == 0;
         final title = isArrival
