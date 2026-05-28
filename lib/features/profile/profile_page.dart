@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../app/theme/sk_theme.dart';
 import '../../core/widgets/sk_widgets.dart';
+import '../../services/alarm_service.dart';
 import '../../state/app_state.dart';
 import 'settings_pages.dart';
 import 'social_pages.dart';
@@ -43,30 +44,45 @@ class ProfilePage extends StatelessWidget {
 
   void _editUsername(BuildContext context, AppState state) {
     final ctrl = TextEditingController(text: state.username);
+    String? errorText;
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Atur username', style: TextStyle(fontWeight: FontWeight.w800)),
-        content: TextField(
-          controller: ctrl,
-          maxLength: 10,
-          decoration: const InputDecoration(
-            labelText: 'Username',
-            prefixText: '@',
-            helperText: '3–10 karakter: huruf kecil & angka.',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          FilledButton(
-            onPressed: () {
-              state.setUsername(ctrl.text);
-              Navigator.pop(ctx);
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Atur username', style: TextStyle(fontWeight: FontWeight.w800)),
+          content: TextField(
+            controller: ctrl,
+            maxLength: 10,
+            onChanged: (_) {
+              if (errorText != null) setDialogState(() => errorText = null);
             },
-            child: const Text('Simpan'),
+            decoration: InputDecoration(
+              labelText: 'Username',
+              prefixText: '@',
+              helperText: '3–10 karakter: huruf kecil & angka.',
+              errorText: errorText,
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+            FilledButton(
+              onPressed: () {
+                final clean = ctrl.text.trim().replaceAll('@', '').toLowerCase();
+                if (clean.length < 3) {
+                  setDialogState(() => errorText = 'Username minimal 3 karakter.');
+                  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                    const SnackBar(content: Text('Username minimal 3 karakter.')),
+                  );
+                  return;
+                }
+                state.setUsername(clean);
+                Navigator.pop(ctx);
+              },
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -132,11 +148,15 @@ class ProfilePage extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Text(
-                        'Profil Penumpang',
-                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white),
+                      const Expanded(
+                        child: Text(
+                          'Profil Penumpang',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white),
+                        ),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
@@ -154,16 +174,23 @@ class ProfilePage extends StatelessWidget {
                   Stack(
                     alignment: Alignment.bottomRight,
                     children: [
-                      CircleAvatar(
-                        radius: 40,
-                        backgroundColor: Colors.white.withValues(alpha: 0.20),
-                        backgroundImage: state.avatarPath != null ? FileImage(File(state.avatarPath!)) : null,
-                        child: state.avatarPath == null
-                            ? Text(
-                                state.displayName.isEmpty ? 'S' : state.displayName[0].toUpperCase(),
-                                style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white),
-                              )
-                            : null,
+                      Builder(
+                        builder: (_) {
+                          final avatarFile = state.avatarPath != null ? File(state.avatarPath!) : null;
+                          final hasAvatar = avatarFile != null && avatarFile.existsSync();
+                          return CircleAvatar(
+                            radius: 40,
+                            backgroundColor: Colors.white.withValues(alpha: 0.20),
+                            backgroundImage: hasAvatar ? FileImage(avatarFile) : null,
+                            child: !hasAvatar
+                                ? Text(
+                                    state.displayName.isEmpty ? 'S' : state.displayName[0].toUpperCase(),
+                                    style: const TextStyle(
+                                        fontSize: 28, fontWeight: FontWeight.w800, color: Colors.white),
+                                  )
+                                : null,
+                          );
+                        },
                       ),
                       InkWell(
                         onTap: () async {
@@ -313,7 +340,14 @@ class ProfilePage extends StatelessWidget {
                   icon: Icons.notifications_active_outlined,
                   title: 'Aktifkan notifikasi',
                   subtitle: state.notifPermissionGranted ? 'Diizinkan' : 'Belum diizinkan',
-                  onTap: () => state.setNotifGranted(!state.notifPermissionGranted),
+                  onTap: () async {
+                    if (state.notifPermissionGranted) {
+                      await state.setNotifGranted(false);
+                      return;
+                    }
+                    final granted = await AlarmService.instance.requestNotificationsPermission();
+                    await state.setNotifGranted(granted);
+                  },
                 ),
                 SkMenuRow(
                   icon: Icons.notifications_none_rounded,

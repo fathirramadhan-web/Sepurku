@@ -259,7 +259,7 @@ class _ForumPageState extends State<ForumPage> {
                   : ListView.separated(
                       padding: const EdgeInsets.only(bottom: 84),
                       itemCount: filtered.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (_, i) => _postTile(context, c, state, filtered[i]),
                     ),
             ),
@@ -362,6 +362,7 @@ class _ForumPageState extends State<ForumPage> {
                         height: 170,
                         width: double.infinity,
                         fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                     ),
                   ],
@@ -461,7 +462,7 @@ class _TripShareEmbed extends StatelessWidget {
                   Text(
                     'PERJALANAN SELESAI',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.72),
+                      color: Colors.white.withValues(alpha: 0.72),
                       fontSize: 9.5,
                       letterSpacing: 0.6,
                       fontWeight: FontWeight.w700,
@@ -474,21 +475,27 @@ class _TripShareEmbed extends StatelessWidget {
                 children: [
                   const SkRouteDots(height: 22, topColor: Colors.white, bottomColor: Color(0xFFE53935)),
                   const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('DARI',
-                          style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 9.5)),
-                      Text(from,
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                      const SizedBox(height: 4),
-                      Text('TUJUAN',
-                          style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 9.5)),
-                      Text(to,
-                          style: const TextStyle(
-                              color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('DARI',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 9.5)),
+                        Text(from,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 4),
+                        Text('TUJUAN',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 9.5)),
+                        Text(to,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -527,7 +534,18 @@ class _PostDetailPageState extends State<PostDetailPage> {
   Widget build(BuildContext context) {
     final c = SkColors.of(context);
     final state = AppStateScope.of(context);
-    final post = state.posts.firstWhere((p) => p.id == widget.postId, orElse: () => state.posts.first);
+    final idx = state.posts.indexWhere((p) => p.id == widget.postId);
+    if (idx < 0) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Postingan')),
+        body: const SkEmptyState(
+          icon: Icons.chat_bubble_outline_rounded,
+          title: 'Postingan tidak ditemukan',
+          subtitle: 'Postingan ini mungkin sudah dihapus atau pengirimnya diblokir.',
+        ),
+      );
+    }
+    final post = state.posts[idx];
     final following = state.followingIds.contains(post.authorId);
 
     return Scaffold(
@@ -546,7 +564,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         : CircleAvatar(
                             radius: 21,
                             backgroundColor: c.primarySoft,
-                            child: Text(post.authorName[0].toUpperCase(),
+                            child: Text(
+                                post.authorName.isEmpty ? 'U' : post.authorName[0].toUpperCase(),
                                 style: TextStyle(fontWeight: FontWeight.w800, color: c.primary)),
                           ),
                     const SizedBox(width: 12),
@@ -592,7 +611,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: post.replies.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (_, i) {
                       final r = post.replies[i];
                       return Row(
@@ -601,7 +620,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: c.primarySoft,
-                            child: Text(r.authorName[0].toUpperCase(),
+                            child: Text(
+                                r.authorName.isEmpty ? 'U' : r.authorName[0].toUpperCase(),
                                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: c.primary)),
                           ),
                           const SizedBox(width: 10),
@@ -764,7 +784,12 @@ class _CreatePostPageState extends State<CreatePostPage> {
                             padding: const EdgeInsets.only(bottom: 10),
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(14),
-                              child: Image.file(File(_imagePath!), height: 150, fit: BoxFit.cover),
+                              child: Image.file(
+                                File(_imagePath!),
+                                height: 150,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                              ),
                             ),
                           ),
                         Row(

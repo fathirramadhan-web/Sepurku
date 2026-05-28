@@ -38,13 +38,23 @@ create or replace function handle_new_user()
 returns trigger
 set search_path = public
 as $$
+declare
+    base_username text := coalesce(
+        nullif(new.raw_user_meta_data->>'username', ''),
+        'user_' || left(new.id::text, 8)
+    );
+    final_username text := base_username;
 begin
+    if exists (select 1 from public.profiles where username = base_username) then
+        final_username := base_username || '_' || left(new.id::text, 4);
+    end if;
     insert into public.profiles (id, username, display_name)
     values (
         new.id,
-        coalesce(new.raw_user_meta_data->>'username', 'user_' || left(new.id::text, 8)),
+        final_username,
         coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1))
-    );
+    )
+    on conflict (id) do nothing;
     return new;
 end;
 $$ language plpgsql security definer;
@@ -127,13 +137,15 @@ create or replace function update_thread_reply_count()
 returns trigger
 set search_path = public
 as $$
+declare
+    target_thread_id uuid := coalesce(new.thread_id, old.thread_id);
 begin
     update forum_threads
     set reply_count = (
-        select count(*) from forum_replies where thread_id = new.thread_id
+        select count(*) from forum_replies where thread_id = target_thread_id
     )
-    where id = new.thread_id;
-    return new;
+    where id = target_thread_id;
+    return coalesce(new, old);
 end;
 $$ language plpgsql;
 
@@ -212,6 +224,7 @@ grant select on public_profiles to anon, authenticated;
 alter table favorites enable row level security;
 create policy "favorites_select_own" on favorites for select using (auth.uid() = user_id);
 create policy "favorites_insert_own" on favorites for insert with check (auth.uid() = user_id);
+create policy "favorites_update_own" on favorites for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "favorites_delete_own" on favorites for delete using (auth.uid() = user_id);
 
 -- trip_history: hanya pemilik

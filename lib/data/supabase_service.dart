@@ -61,12 +61,23 @@ class SupabaseService {
     return _client.auth.signInWithPassword(email: email, password: password);
   }
 
-  Future<AuthResponse> signUp(String email, String password, {String? username}) async {
+  Future<AuthResponse> signUp(
+    String email,
+    String password, {
+    String? username,
+    String? displayName,
+  }) async {
     _check();
+    final hasMeta = username != null || displayName != null;
     return _client.auth.signUp(
       email: email,
       password: password,
-      data: username != null ? {'username': username} : null,
+      data: hasMeta
+          ? {
+              'username': ?username,
+              'display_name': ?displayName,
+            }
+          : null,
     );
   }
 
@@ -125,11 +136,17 @@ class SupabaseService {
 
   Future<void> addFavorite(String stationCode, String stationName, String region) async {
     _check();
-    await _client.from('favorites').upsert({
-      'station_code': stationCode,
-      'station_name': stationName,
-      'region': region,
-    });
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Harus login untuk menyimpan favorit');
+    await _client.from('favorites').upsert(
+      {
+        'user_id': user.id,
+        'station_code': stationCode,
+        'station_name': stationName,
+        'region': region,
+      },
+      onConflict: 'user_id,station_code',
+    );
   }
 
   Future<void> removeFavorite(String stationCode) async {
@@ -173,7 +190,7 @@ class SupabaseService {
       'author_id': user.id,
       'title': title,
       'body': body,
-      if (stationCode != null) 'station_code': stationCode,
+      'station_code': ?stationCode,
     }).select().single();
     return res;
   }
@@ -209,8 +226,8 @@ class SupabaseService {
       'category': category,
       'severity': severity,
       'description': description,
-      if (stationCode != null) 'station_code': stationCode,
-      if (trainServiceId != null) 'train_service_id': trainServiceId,
+      'station_code': ?stationCode,
+      'train_service_id': ?trainServiceId,
       if (user != null) 'reporter_id': user.id,
     }).select().single();
     return res;
@@ -243,11 +260,12 @@ class SupabaseService {
     if (user == null) return;
     try {
       await _client.from('trip_history').insert({
+        'user_id': user.id,
         'from_station': fromStation,
         'to_station': toStation,
-        if (serviceId != null) 'service_id': serviceId,
-        if (departureTime != null) 'departure_time': departureTime,
-        if (arrivalTime != null) 'arrival_time': arrivalTime,
+        'service_id': ?serviceId,
+        'departure_time': ?departureTime,
+        'arrival_time': ?arrivalTime,
       });
     } catch (_) {
       // Gagal log search: abaikan (tidak kritis).

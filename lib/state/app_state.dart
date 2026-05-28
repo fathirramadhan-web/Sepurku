@@ -692,6 +692,7 @@ class AppState extends ChangeNotifier {
           cleanEmail,
           password,
           username: cleanName.toLowerCase().replaceAll(' ', '_'),
+          displayName: cleanName,
         );
         // Jika project Supabase masih auto-confirm session, paksa alur OTP email tetap berjalan.
         if (res.session != null) {

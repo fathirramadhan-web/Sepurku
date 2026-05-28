@@ -202,7 +202,7 @@ class _TripRecapPageState extends State<TripRecapPage> {
                       _period == 0
                           ? 'Perjalanan minggu ini'
                           : (_period == 1 ? 'Perjalanan bulan ini' : 'Total seluruh perjalanan'),
-                      style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 13),
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 13),
                     ),
                     const SizedBox(height: 6),
                     Row(
@@ -225,7 +225,7 @@ class _TripRecapPageState extends State<TripRecapPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Di kereta',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12)),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                               Text('$totalMin menit',
                                   style: const TextStyle(
                                       color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
@@ -237,7 +237,7 @@ class _TripRecapPageState extends State<TripRecapPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('Hari aktif',
-                                  style: TextStyle(color: Colors.white.withOpacity(0.75), fontSize: 12)),
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                               Text('$activeDays',
                                   style: const TextStyle(
                                       color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
@@ -258,12 +258,12 @@ class _TripRecapPageState extends State<TripRecapPage> {
               SkMenuRow(
                 icon: Icons.route_rounded,
                 title: topRoute,
-                subtitle: 'Rute tersering, ${topRouteCount}×',
+                subtitle: 'Rute tersering, $topRouteCount×',
               ),
               SkMenuRow(
                 icon: Icons.location_on_rounded,
                 title: topStation,
-                subtitle: 'Stasiun tersering, ${topStationCount}×',
+                subtitle: 'Stasiun tersering, $topStationCount×',
               ),
               SkMenuRow(
                 icon: Icons.timelapse_rounded,

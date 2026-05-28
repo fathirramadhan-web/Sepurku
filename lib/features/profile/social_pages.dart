@@ -69,7 +69,7 @@ class _UserSearchPageState extends State<UserSearchPage> {
               : ListView.separated(
                   padding: const EdgeInsets.all(16),
                   itemCount: users.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     final u = users[i];
                     final following = state.followingIds.contains(u.id);
@@ -78,7 +78,7 @@ class _UserSearchPageState extends State<UserSearchPage> {
                         children: [
                           CircleAvatar(
                             backgroundColor: c.primarySoft,
-                            child: Text(u.name[0],
+                            child: Text(u.name.isEmpty ? 'U' : u.name[0].toUpperCase(),
                                 style: TextStyle(fontWeight: FontWeight.w800, color: c.primary)),
                           ),
                           const SizedBox(width: 12),
@@ -158,7 +158,7 @@ class FollowingListPage extends StatelessWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
                 final u = items[i];
                 return SkCard(
@@ -166,7 +166,7 @@ class FollowingListPage extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         backgroundColor: c.primarySoft,
-                        child: Text(u.name[0],
+                        child: Text(u.name.isEmpty ? 'U' : u.name[0].toUpperCase(),
                             style: TextStyle(fontWeight: FontWeight.w800, color: c.primary)),
                       ),
                       const SizedBox(width: 12),
@@ -216,7 +216,7 @@ class BlockedUsersPage extends StatelessWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
                 final u = items[i];
                 return SkCard(
