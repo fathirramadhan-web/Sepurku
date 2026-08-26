@@ -386,6 +386,12 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _loggedIn = prefs.getBool('sk_logged_in') ?? false;
     _onboardingDone = prefs.getBool('sk_onboarding_done') ?? false;
+    _pendingVerifyEmail = null;
+    _pendingFullName = '';
+    _activeTrip = null;
+    _livePosition = null;
+    _notifications.clear();
+    _submittedReports.clear();
     _email = prefs.getString('sk_email') ?? '';
     _displayName = prefs.getString('sk_display_name') ?? 'Penumpang Sepurku';
     _username = prefs.getString('sk_username') ?? '';
@@ -425,7 +431,11 @@ class AppState extends ChangeNotifier {
       try {
         final list = (jsonDecode(histRaw) as List).cast<Map<String, dynamic>>();
         _history = list.map(TripRecord.fromJson).toList();
-      } catch (_) {}
+      } catch (_) {
+        _history = [];
+      }
+    } else {
+      _history = [];
     }
 
     _seedNearbyPlaces();
@@ -1173,8 +1183,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> cancelActiveTrip() async {
     _tripTicker?.cancel();
-    await _posSub?.cancel();
+    _tripTicker = null;
+    final sub = _posSub;
     _posSub = null;
+    if (sub != null) {
+      try {
+        await sub.cancel().timeout(const Duration(milliseconds: 300));
+      } catch (_) {}
+    }
     _activeTrip = null;
     _livePosition = null;
     await AlarmService.instance.stopPlayback();

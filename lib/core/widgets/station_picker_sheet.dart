@@ -111,11 +111,10 @@ class _StationPickerSheetState extends State<_StationPickerSheet> {
       initialChildSize: 0.78,
       minChildSize: 0.45,
       maxChildSize: 0.94,
-      builder: (_, scrollCtrl) => Container(
-        decoration: BoxDecoration(
-          color: c.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+      builder: (_, scrollCtrl) => Material(
+        color: c.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             const SizedBox(height: 10),

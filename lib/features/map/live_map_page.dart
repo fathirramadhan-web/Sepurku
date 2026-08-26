@@ -117,67 +117,68 @@ class _LiveMapPageState extends State<LiveMapPage> {
                     (s['from'] as String).toLowerCase().contains(q) ||
                     (s['to'] as String).toLowerCase().contains(q))
                 .toList();
-            return Container(
-              height: MediaQuery.of(ctx).size.height * 0.78,
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              ),
-              child: Column(
-                children: [
-                  const SizedBox(height: 10),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(2)),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text('Pilih kereta',
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
+            return Material(
+              color: c.surface,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox(
+                height: MediaQuery.of(ctx).size.height * 0.78,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: c.border, borderRadius: BorderRadius.circular(2)),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: TextField(
-                      onChanged: (v) => setModalState(() => q = v.trim().toLowerCase()),
-                      decoration: InputDecoration(
-                        hintText: 'Cari nama kereta atau stasiun',
-                        prefixIcon: const Icon(Icons.search),
-                        filled: true,
-                        fillColor: c.surfaceAlt,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: c.border),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 10),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Pilih kereta',
+                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: TextField(
+                        onChanged: (v) => setModalState(() => q = v.trim().toLowerCase()),
+                        decoration: InputDecoration(
+                          hintText: 'Cari nama kereta atau stasiun',
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: c.surfaceAlt,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide: BorderSide(color: c.border),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) {
-                        final s = filtered[i];
-                        return ListTile(
-                          leading: Icon(Icons.directions_railway_rounded, color: c.primary),
-                          title: Text(s['name'] as String,
-                              style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
-                          subtitle: Text(
-                            '${s['from']} – ${s['to']} • ${(s['km'] as num).round()} km',
-                            style: TextStyle(fontSize: 12.5, color: c.textSecondary),
-                          ),
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            _selectIntercityService(s['id'] as String, s['name'] as String);
-                          },
-                        );
-                      },
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: ListView.builder(
+                        itemCount: filtered.length,
+                        itemBuilder: (_, i) {
+                          final s = filtered[i];
+                          return ListTile(
+                            leading: Icon(Icons.directions_railway_rounded, color: c.primary),
+                            title: Text(s['name'] as String,
+                                style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
+                            subtitle: Text(
+                              '${s['from']} – ${s['to']} • ${(s['km'] as num).round()} km',
+                              style: TextStyle(fontSize: 12.5, color: c.textSecondary),
+                            ),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              _selectIntercityService(s['id'] as String, s['name'] as String);
+                            },
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             );
           },

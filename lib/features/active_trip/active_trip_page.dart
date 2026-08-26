@@ -52,10 +52,11 @@ class ActiveTripScreen extends StatelessWidget {
             SkPrimaryButton(
               label: 'Ya, aku sudah turun',
               onPressed: () async {
-                Navigator.pop(ctx);
+                final nav = Navigator.of(context);
                 final rec = await state.finishActiveTrip();
-                if (!context.mounted || rec == null) return;
-                Navigator.of(context).pushReplacement(
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (rec == null || !nav.mounted) return;
+                nav.pushReplacement(
                   MaterialPageRoute(builder: (_) => TripCompleteScreen(record: rec)),
                 );
               },

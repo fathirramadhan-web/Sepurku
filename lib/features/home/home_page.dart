@@ -175,22 +175,26 @@ class _HomePageState extends State<HomePage> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                state.checkingNetwork
-                                    ? 'Mengecek jaringan...'
-                                    : (state.networkOnline
-                                        ? 'Online • ${state.networkLatencyMs ?? 0} ms'
-                                        : 'Mode Lokal • GAPEKA Siap'),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  state.checkingNetwork
+                                      ? 'Mengecek jaringan...'
+                                      : (state.networkOnline
+                                          ? 'Online • ${state.networkLatencyMs ?? 0} ms'
+                                          : 'Mode Lokal • GAPEKA Siap'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -238,9 +242,13 @@ class _HomePageState extends State<HomePage> {
                             children: [
                               Icon(Icons.directions_railway_filled_rounded, size: 17, color: c.primary),
                               const SizedBox(width: 6),
-                              Text(
-                                'Perjalanan berlangsung',
-                                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.primary),
+                              Expanded(
+                                child: Text(
+                                  'Perjalanan berlangsung',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: c.primary),
+                                ),
                               ),
                             ],
                           ),
@@ -287,9 +295,13 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       Icon(Icons.directions_railway_rounded, size: 16, color: c.primary),
                       const SizedBox(width: 6),
-                      Text(
-                        'Stasiun bawaan',
-                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary),
+                      Expanded(
+                        child: Text(
+                          'Stasiun bawaan',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: c.primary),
+                        ),
                       ),
                     ],
                   ),
@@ -309,19 +321,23 @@ class _HomePageState extends State<HomePage> {
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Divider(height: 1),
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('Kereta berikutnya',
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Text('Kereta berikutnya',
                             style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: c.textSecondary)),
-                      ),
-                      const SizedBox(width: 8),
-                      const SkPillBadge(
-                        label: 'Berdasarkan jadwal',
-                        icon: Icons.calendar_today_rounded,
-                        tone: SkBadgeTone.primary,
-                      ),
-                    ],
+                        const SkPillBadge(
+                          label: 'Berdasarkan jadwal',
+                          icon: Icons.calendar_today_rounded,
+                          tone: SkBadgeTone.primary,
+                        ),
+                      ],
+                    ),
                   ),
                   if (firstDep != null) ...[
                     const SizedBox(height: 10),
@@ -528,20 +544,26 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 20),
 
             // Section Mulai perjalanan + Diingatkan, anti bablas (interaktif)
-            Row(
-              children: [
-                Text(
-                  'Mulai perjalanan',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary),
-                ),
-                const Spacer(),
-                SkPillBadge(
-                  label: 'Anti Bablas • ${state.stationsBeforeAlert} stasiun',
-                  icon: Icons.notifications_active_rounded,
-                  tone: SkBadgeTone.rose,
-                  onTap: () => _showAntiBablasSheet(context, state, c),
-                ),
-              ],
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    'Mulai perjalanan',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: c.textPrimary),
+                  ),
+                  SkPillBadge(
+                    label: 'Anti Bablas • ${state.stationsBeforeAlert} stasiun',
+                    icon: Icons.notifications_active_rounded,
+                    tone: SkBadgeTone.rose,
+                    onTap: () => _showAntiBablasSheet(context, state, c),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             SkSegmentedToggle(
@@ -709,61 +731,38 @@ class _HomePageState extends State<HomePage> {
               spacing: 10,
               runSpacing: 8,
               children: [
-                SkCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  radius: 14,
+                _statusChip(
+                  icon: state.checkingNetwork
+                      ? Icons.sync_rounded
+                      : (state.networkOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded),
+                  iconColor: state.networkOnline ? c.badgeGreenFg : c.badgeAmberFg,
+                  label: 'Jaringan',
+                  value: state.checkingNetwork
+                      ? 'Mengecek...'
+                      : (state.networkOnline
+                          ? 'Online${state.networkLatencyMs != null ? ' (${state.networkLatencyMs}ms)' : ''}'
+                          : 'Offline'),
+                  valueColor: state.networkOnline ? c.badgeGreenFg : c.badgeAmberFg,
+                  textColor: c.textPrimary,
                   onTap: () => _showDeviceStatusSheet(context, state, c),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        state.checkingNetwork
-                            ? Icons.sync_rounded
-                            : (state.networkOnline ? Icons.wifi_rounded : Icons.wifi_off_rounded),
-                        size: 17,
-                        color: state.networkOnline ? c.badgeGreenFg : c.badgeAmberFg,
-                      ),
-                      const SizedBox(width: 8),
-                      Text('Jaringan',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-                      const SizedBox(width: 6),
-                      Text(
-                        state.checkingNetwork
-                            ? 'Mengecek...'
-                            : (state.networkOnline
-                                ? 'Online${state.networkLatencyMs != null ? ' (${state.networkLatencyMs}ms)' : ''}'
-                                : 'Offline'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12.5,
-                          color: state.networkOnline ? c.badgeGreenFg : c.badgeAmberFg,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-                SkCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  radius: 14,
+                _statusChip(
+                  icon: Icons.storage_rounded,
+                  iconColor: c.primaryTeal,
+                  label: 'GAPEKA 2026',
+                  value: state.gapekaStations > 0 ? '${state.gapekaStations} stasiun' : 'Siap',
+                  valueColor: c.primaryTeal,
+                  textColor: c.textPrimary,
                   onTap: () => _showDeviceStatusSheet(context, state, c),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.storage_rounded, size: 17, color: c.primaryTeal),
-                      const SizedBox(width: 8),
-                      Text('GAPEKA 2026',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary)),
-                      const SizedBox(width: 6),
-                      Text(
-                        state.gapekaStations > 0 ? '${state.gapekaStations} stasiun' : 'Siap',
-                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: c.primaryTeal),
-                      ),
-                    ],
-                  ),
                 ),
-                SkCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  radius: 14,
+                _statusChip(
+                  icon: state.locationPermissionGranted ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
+                  iconColor: state.locationPermissionGranted ? c.badgeGreenFg : c.badgeAmberFg,
+                  label: state.locationPermissionGranted ? 'GPS aktif' : 'GPS tanpa izin',
+                  value: state.locationPermissionGranted ? '' : 'Izinkan lokasi',
+                  valueColor: c.primary,
+                  textColor: c.textPrimary,
+                  underlineValue: !state.locationPermissionGranted,
                   onTap: () async {
                     try {
                       final perm = await Geolocator.requestPermission();
@@ -773,38 +772,57 @@ class _HomePageState extends State<HomePage> {
                       await state.setLocationGranted(!state.locationPermissionGranted);
                     }
                   },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        state.locationPermissionGranted ? Icons.gps_fixed_rounded : Icons.gps_off_rounded,
-                        size: 17,
-                        color: state.locationPermissionGranted ? c.badgeGreenFg : c.badgeAmberFg,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        state.locationPermissionGranted ? 'GPS aktif' : 'GPS tanpa izin',
-                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: c.textPrimary),
-                      ),
-                      if (!state.locationPermissionGranted) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          'Izinkan lokasi',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12.5,
-                            color: c.primary,
-                            decoration: TextDecoration.underline,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
                 ),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _statusChip({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required String value,
+    required Color valueColor,
+    required Color textColor,
+    bool underlineValue = false,
+    VoidCallback? onTap,
+  }) {
+    return SkCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      radius: 14,
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 17, color: iconColor),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: label,
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: textColor),
+                  ),
+                  if (value.isNotEmpty)
+                    TextSpan(
+                      text: '  $value',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        color: valueColor,
+                        decoration: underlineValue ? TextDecoration.underline : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

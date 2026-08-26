@@ -51,7 +51,7 @@ class SensorBridge {
   Future<void> startTracking() async {
     try {
       await _core.invokeMethod<bool>('startTripTracking');
-    } on PlatformException {
+    } catch (_) {
       // Abaikan di platform non-Android atau tanpa izin.
     }
   }
@@ -60,7 +60,7 @@ class SensorBridge {
   Future<void> stopTracking() async {
     try {
       await _core.invokeMethod<bool>('stopTripTracking');
-    } on PlatformException {
+    } catch (_) {
       // Abaikan.
     }
   }

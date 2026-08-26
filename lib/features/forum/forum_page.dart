@@ -67,202 +67,211 @@ class _ForumPageState extends State<ForumPage> {
           onPressed: _openCreatePost,
           child: const Icon(Icons.edit_outlined),
         ),
-        body: Column(
-          children: [
-            // Header Cirebon Heritage Modern
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: SkHeroHeader(
-                radius: 22,
-                padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+        body: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  // Header Cirebon Heritage Modern
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+                    child: SkHeroHeader(
+                      radius: 22,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                      child: Row(
                         children: [
-                          Text(
-                            'Forum Penumpang',
-                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Forum Penumpang',
+                                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                                ),
+                                Text(
+                                  'Kabar kondisi jalur KRL & Antar Kota real-time',
+                                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                                ),
+                              ],
+                            ),
                           ),
-                          Text(
-                            'Kabar kondisi jalur KRL & Antar Kota real-time',
-                            style: TextStyle(fontSize: 12, color: Colors.white70),
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: IconButton(
+                              icon: const Icon(Icons.search_rounded, color: Colors.white),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const UserSearchPage()),
+                              ),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    Container(
+                  ),
+
+                  // Terbaru | Mengikuti tabs
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => _followingTab = false),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                child: Text(
+                                  'Terbaru',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: !_followingTab ? c.textPrimary : c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                height: 2.5,
+                                width: 48,
+                                decoration: BoxDecoration(
+                                  color: !_followingTab ? c.primary : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () => setState(() => _followingTab = true),
+                          child: Column(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                child: Text(
+                                  'Mengikuti',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: _followingTab ? c.textPrimary : c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                height: 2.5,
+                                width: 48,
+                                decoration: BoxDecoration(
+                                  color: _followingTab ? c.primary : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 1),
+
+                  // Corridor filter chips
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(
+                      children: _corridors.map((cor) {
+                        final sel = cor == _selectedCorridor;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            selected: sel,
+                            onSelected: (_) => setState(() => _selectedCorridor = cor),
+                            avatar: Icon(Icons.circle, size: 8, color: sel ? c.primary : c.textSecondary),
+                            label: Text(cor),
+                            selectedColor: c.primarySoft,
+                            backgroundColor: c.surfaceAlt,
+                            side: BorderSide(color: sel ? c.primary : c.border),
+                            labelStyle: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: sel ? c.primary : c.textPrimary,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+
+                  // Quick composer row
+                  InkWell(
+                    onTap: _openCreatePost,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(12),
+                        color: c.surface,
+                        border: Border.symmetric(horizontal: BorderSide(color: c.border)),
                       ),
-                      child: IconButton(
-                        icon: const Icon(Icons.search_rounded, color: Colors.white),
-                        onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => const UserSearchPage()),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Terbaru | Mengikuti tabs
-            Row(
-              children: [
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _followingTab = false),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Text(
-                            'Terbaru',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: !_followingTab ? c.textPrimary : c.textSecondary,
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 18,
+                            backgroundColor: c.primarySoft,
+                            child: Text(
+                              state.displayName.isEmpty ? 'S' : state.displayName[0].toUpperCase(),
+                              style: TextStyle(fontWeight: FontWeight.w800, color: c.primary),
                             ),
                           ),
-                        ),
-                        Container(
-                          height: 2.5,
-                          width: 48,
-                          decoration: BoxDecoration(
-                            color: !_followingTab ? c.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: InkWell(
-                    onTap: () => setState(() => _followingTab = true),
-                    child: Column(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Text(
-                            'Mengikuti',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: _followingTab ? c.textPrimary : c.textSecondary,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Apa yang terjadi di jalurmu?',
+                              style: TextStyle(fontSize: 14.5, color: c.textSecondary),
                             ),
                           ),
-                        ),
-                        Container(
-                          height: 2.5,
-                          width: 48,
-                          decoration: BoxDecoration(
-                            color: _followingTab ? c.primary : Colors.transparent,
-                            borderRadius: BorderRadius.circular(2),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: c.border),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                            ),
+                            onPressed: _openCreatePost,
+                            child: Text('Posting', style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w700)),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const Divider(height: 1),
-
-            // Corridor filter chips
-            SizedBox(
-              height: 50,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                children: _corridors.map((cor) {
-                  final sel = cor == _selectedCorridor;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      selected: sel,
-                      onSelected: (_) => setState(() => _selectedCorridor = cor),
-                      avatar: Icon(Icons.circle, size: 8, color: sel ? c.primary : c.textSecondary),
-                      label: Text(cor),
-                      selectedColor: c.primarySoft,
-                      backgroundColor: c.surfaceAlt,
-                      side: BorderSide(color: sel ? c.primary : c.border),
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: sel ? c.primary : c.textPrimary,
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ),
-
-            // Quick composer row
-            InkWell(
-              onTap: _openCreatePost,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: c.surface,
-                  border: Border.symmetric(horizontal: BorderSide(color: c.border)),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 18,
-                      backgroundColor: c.primarySoft,
-                      child: Text(
-                        state.displayName.isEmpty ? 'S' : state.displayName[0].toUpperCase(),
-                        style: TextStyle(fontWeight: FontWeight.w800, color: c.primary),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Apa yang terjadi di jalurmu?',
-                        style: TextStyle(fontSize: 14.5, color: c.textSecondary),
-                      ),
-                    ),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: c.border),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-                      ),
-                      onPressed: _openCreatePost,
-                      child: Text('Posting', style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w700)),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
 
             // Feed
-            Expanded(
-              child: filtered.isEmpty
-                  ? SkEmptyState(
-                      icon: Icons.people_outline_rounded,
-                      title: _followingTab
-                          ? 'Belum ada kabar dari yang kamu ikuti'
-                          : 'Belum ada postingan di jalur ini',
-                      subtitle: _followingTab
-                          ? 'Ikuti pengguna lain supaya postingan mereka muncul di sini.'
-                          : 'Jadilah yang pertama membagikan kondisi perjalananmu.',
-                      actionLabel: _followingTab ? 'Cari pengguna' : 'Buat postingan',
-                      onAction: _followingTab
-                          ? () => Navigator.of(context).push(
-                                MaterialPageRoute(builder: (_) => const UserSearchPage()),
-                              )
-                          : _openCreatePost,
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 84),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (_, i) => _postTile(context, c, state, filtered[i]),
-                    ),
-            ),
+            if (filtered.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: SkEmptyState(
+                  icon: Icons.people_outline_rounded,
+                  title: _followingTab
+                      ? 'Belum ada kabar dari yang kamu ikuti'
+                      : 'Belum ada postingan di jalur ini',
+                  subtitle: _followingTab
+                      ? 'Ikuti pengguna lain supaya postingan mereka muncul di sini.'
+                      : 'Jadilah yang pertama membagikan kondisi perjalananmu.',
+                  actionLabel: _followingTab ? 'Cari pengguna' : 'Buat postingan',
+                  onAction: _followingTab
+                      ? () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const UserSearchPage()),
+                          )
+                      : _openCreatePost,
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 84),
+                sliver: SliverList.separated(
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (_, i) => _postTile(context, c, state, filtered[i]),
+                ),
+              ),
           ],
         ),
       ),

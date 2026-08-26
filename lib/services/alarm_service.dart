@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,15 +14,46 @@ class AlarmService {
   static final AlarmService instance = AlarmService._();
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
-  final AudioPlayer _player = AudioPlayer();
+  AudioPlayer? _player;
   final FlutterTts _tts = FlutterTts();
 
   bool _initialized = false;
   bool _audioReady = false;
+  bool _audioPluginAvailable = true;
   bool _ttsEngineAvailable = false;
   String _ttsLang = 'id-ID';
   String _ttsEngineName = '';
   String lastAudioError = '';
+
+  Future<AudioPlayer?> _probeAndCreatePlayer() async {
+    if (!_audioPluginAvailable) return null;
+    if (_player != null) return _player;
+    try {
+      await const MethodChannel('xyz.luan/audioplayers.global').invokeMethod<void>('init');
+      runZonedGuarded(() {
+        _player = AudioPlayer();
+      }, (err, _) {
+        _audioPluginAvailable = false;
+        _player = null;
+        debugPrint('AudioPlayer zone warn: $err');
+      });
+      return _player;
+    } catch (e) {
+      _audioPluginAvailable = false;
+      debugPrint('AudioPlayer unavailable: $e');
+      return null;
+    }
+  }
+
+  Future<void> _stopPlayerSafely() async {
+    final p = _player;
+    if (p == null || !_audioPluginAvailable) return;
+    try {
+      await p.stop().timeout(const Duration(milliseconds: 400));
+    } catch (_) {
+      _audioPluginAvailable = false;
+    }
+  }
 
   Future<void> initialize() async {
     if (_initialized) return;
@@ -42,11 +74,16 @@ class AlarmService {
   Future<void> _ensureAudioReady() async {
     if (_audioReady) return;
     _audioReady = true;
-    try {
-      await _player.setReleaseMode(ReleaseMode.stop);
-      await _player.setVolume(1.0);
-    } catch (e) {
-      debugPrint('AudioPlayer init warn: $e');
+    final player = await _probeAndCreatePlayer();
+    if (player != null) {
+      try {
+        await player.setReleaseMode(ReleaseMode.stop).timeout(const Duration(milliseconds: 400));
+        await player.setVolume(1.0).timeout(const Duration(milliseconds: 400));
+      } catch (e) {
+        _audioPluginAvailable = false;
+        _player = null;
+        debugPrint('AudioPlayer init warn: $e');
+      }
     }
     try {
       final engines = await _tts.getEngines;
@@ -95,17 +132,20 @@ class AlarmService {
   }
 
   Future<String?> _playBundledClip(String filename, {bool awaitCompletion = true}) async {
+    final player = await _probeAndCreatePlayer();
+    if (player == null || !_audioPluginAvailable) return null;
     try {
-      await _player.stop();
-      await _player.play(AssetSource('audio/$filename'));
+      await _stopPlayerSafely();
+      await player.play(AssetSource('audio/$filename'));
       if (awaitCompletion) {
         await Future.any<void>([
-          _player.onPlayerComplete.first.then<void>((_) {}),
+          player.onPlayerComplete.first.then<void>((_) {}),
           Future<void>.delayed(const Duration(seconds: 6)),
         ]);
       }
       return null;
     } catch (e) {
+      _audioPluginAvailable = false;
       return 'Gagal memutar klip suara: $e';
     }
   }
@@ -218,11 +258,14 @@ class AlarmService {
     try {
       await _tts.stop();
     } catch (_) {}
+    final player = await _probeAndCreatePlayer();
+    if (player == null || !_audioPluginAvailable) return null;
     try {
-      await _player.stop();
-      await _player.play(AssetSource('alarm.mp3'));
+      await _stopPlayerSafely();
+      await player.play(AssetSource('alarm.mp3'));
       return null;
     } catch (e) {
+      _audioPluginAvailable = false;
       lastAudioError = '$e';
       return 'Gagal memutar bell: $e';
     }
@@ -241,9 +284,7 @@ class AlarmService {
     if (vibrate) {
       await HapticFeedback.mediumImpact();
     }
-    try {
-      await _player.stop();
-    } catch (_) {}
+    await _stopPlayerSafely();
 
     if (_ttsEngineAvailable && _ttsLang.startsWith('id')) {
       try {
@@ -282,11 +323,15 @@ class AlarmService {
       );
     }
     if (playBell) {
-      try {
-        await _player.stop();
-        await _player.play(AssetSource('alarm.mp3'));
-      } catch (e) {
-        err = err == null ? 'Bell: $e' : '$err | Bell: $e';
+      final player = await _probeAndCreatePlayer();
+      if (player != null && _audioPluginAvailable) {
+        try {
+          await _stopPlayerSafely();
+          await player.play(AssetSource('alarm.mp3'));
+        } catch (e) {
+          _audioPluginAvailable = false;
+          err = err == null ? 'Bell: $e' : '$err | Bell: $e';
+        }
       }
     }
     if (err != null) lastAudioError = err;
@@ -295,11 +340,10 @@ class AlarmService {
 
   /// Hentikan semua pemutaran suara & pengumuman.
   Future<void> stopPlayback() async {
+    await _stopPlayerSafely();
+    if (!_ttsEngineAvailable) return;
     try {
-      await _player.stop();
-    } catch (_) {}
-    try {
-      await _tts.stop();
+      await _tts.stop().timeout(const Duration(milliseconds: 300));
     } catch (_) {}
   }
 

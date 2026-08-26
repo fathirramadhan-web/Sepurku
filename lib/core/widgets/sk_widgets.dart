@@ -152,13 +152,17 @@ class SkSectionLabel extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: c.textSecondary,
-              letterSpacing: 0.2,
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: c.textSecondary,
+                letterSpacing: 0.2,
+              ),
             ),
           ),
         ],
@@ -319,9 +323,13 @@ class SkPillBadge extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg),
+            ),
           ),
         ],
       ),
@@ -505,8 +513,8 @@ class SkEmptyState extends StatelessWidget {
               action!,
             ] else if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 18),
-              SizedBox(
-                width: 220,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 220, maxWidth: 280),
                 child: SkPrimaryButton(label: actionLabel!, onPressed: onAction),
               ),
             ],
@@ -562,12 +570,16 @@ class SkPrimaryButton extends StatelessWidget {
                 Icon(icon, size: 18, color: Colors.white),
                 const SizedBox(width: 8),
               ],
-              Text(
-                label,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
               ),
             ],

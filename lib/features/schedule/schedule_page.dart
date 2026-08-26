@@ -70,15 +70,20 @@ class _SchedulePageState extends State<SchedulePage> {
                           style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          _intercity ? 'GAPEKA 2026' : 'KRL Commuter',
-                          style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            _intercity ? 'GAPEKA 2026' : 'KRL Commuter',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                     ],
@@ -191,21 +196,25 @@ class _SchedulePageState extends State<SchedulePage> {
             const SizedBox(height: 18),
 
             // Header Keberangkatan berikutnya
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
                     'Keberangkatan berikutnya',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: c.textPrimary),
                   ),
-                ),
-                const SizedBox(width: 8),
-                const SkPillBadge(
-                  label: 'Berdasarkan jadwal',
-                  icon: Icons.calendar_today_rounded,
-                  tone: SkBadgeTone.primary,
-                ),
-              ],
+                  const SkPillBadge(
+                    label: 'Berdasarkan jadwal',
+                    icon: Icons.calendar_today_rounded,
+                    tone: SkBadgeTone.primary,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
 

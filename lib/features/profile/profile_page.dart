@@ -213,9 +213,13 @@ class ProfilePage extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          state.displayName,
-                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                        Flexible(
+                          child: Text(
+                            state.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Icon(Icons.edit_outlined, size: 17, color: Colors.white.withValues(alpha: 0.85)),
@@ -236,9 +240,13 @@ class ProfilePage extends StatelessWidget {
                         children: [
                           const Icon(Icons.edit_outlined, size: 14, color: Colors.white),
                           const SizedBox(width: 4),
-                          Text(
-                            state.username.isEmpty ? 'Atur username' : '@${state.username}',
-                            style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 12.5),
+                          Flexible(
+                            child: Text(
+                              state.username.isEmpty ? 'Atur username' : '@${state.username}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 12.5),
+                            ),
                           ),
                         ],
                       ),

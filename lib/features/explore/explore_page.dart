@@ -213,9 +213,13 @@ class _ExplorePageState extends State<ExplorePage> {
             else ...[
               Row(
                 children: [
-                  Text('${places.length} tempat terdekat',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                  const Spacer(),
+                  Expanded(
+                    child: Text('${places.length} tempat terdekat',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
+                  ),
+                  const SizedBox(width: 8),
                   TextButton.icon(
                     onPressed: () => _openAddPlace(st),
                     icon: const Icon(Icons.add_rounded, size: 18),
@@ -261,9 +265,13 @@ class _ExplorePageState extends State<ExplorePage> {
                           children: [
                             Icon(Icons.directions_walk_rounded, size: 15, color: c.textSecondary),
                             const SizedBox(width: 4),
-                            Text('${p.walkMinutes} menit jalan kaki',
-                                style: TextStyle(fontSize: 12, color: c.textSecondary)),
-                            const Spacer(),
+                            Expanded(
+                              child: Text('${p.walkMinutes} menit jalan kaki',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 12, color: c.textSecondary)),
+                            ),
+                            const SizedBox(width: 8),
                             TextButton.icon(
                               onPressed: () async {
                                 final uri = Uri.parse(
@@ -459,8 +467,10 @@ class StationDetailPage extends StatelessWidget {
                     children: [
                       Icon(Icons.groups_outlined, size: 18, color: c.primary),
                       const SizedBox(width: 8),
-                      Text('Ketepatan jadwal dari penumpang',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      Expanded(
+                        child: Text('Ketepatan jadwal dari penumpang',
+                            style: TextStyle(fontWeight: FontWeight.w700, color: c.textPrimary)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -472,19 +482,23 @@ class StationDetailPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text('Keberangkatan berikutnya',
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text('Keberangkatan berikutnya',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: c.textPrimary)),
-                ),
-                const SizedBox(width: 8),
-                const SkPillBadge(
-                  label: 'Berdasarkan jadwal',
-                  icon: Icons.calendar_today_rounded,
-                  tone: SkBadgeTone.primary,
-                ),
-              ],
+                  const SkPillBadge(
+                    label: 'Berdasarkan jadwal',
+                    icon: Icons.calendar_today_rounded,
+                    tone: SkBadgeTone.primary,
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 10),
             SkCard(
