@@ -169,14 +169,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.8"
-  cupertino_icons:
-    dependency: "direct main"
-    description:
-      name: cupertino_icons
-      sha256: "41e005c33bd814be4d3096aff55b1908d419fde52ca656c8c47719ec745873cd"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.0.9"
   dart_earcut:
     dependency: transitive
     description:
@@ -504,14 +496,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.20.3"
-  jni:
-    dependency: transitive
-    description:
-      name: jni
-      sha256: d2c361082d554d4593c3012e26f6b188f902acd291330f13d6427641a92b3da1
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.14.2"
   json_annotation:
     dependency: transitive
     description:
@@ -640,14 +624,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "9.6.4"
-  package_config:
-    dependency: transitive
-    description:
-      name: package_config
-      sha256: f096c55ebb7deb7e384101542bfba8c52696c1b56fca2eb62827989ef2353bbc
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.2.0"
   package_info_plus:
     dependency: "direct main"
     description:
@@ -808,22 +784,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.1"
-  sentry:
-    dependency: transitive
-    description:
-      name: sentry
-      sha256: "79b087ccc713bf7e6d44a4b3b081ee6f2c3e76045e1e2ae2b8c2ccee7ef21a96"
-      url: "https://pub.dev"
-    source: hosted
-    version: "9.30.2"
-  sentry_flutter:
-    dependency: "direct main"
-    description:
-      name: sentry_flutter
-      sha256: b107275224b6fe258c26f3b51ed924d258de395fd4e7a62831afe41181e1495c
-      url: "https://pub.dev"
-    source: hosted
-    version: "9.30.2"
   share_plus:
     dependency: "direct main"
     description:

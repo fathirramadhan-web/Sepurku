@@ -29,6 +29,25 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        resourceConfigurations += listOf("id", "en")
+
+        val splitPerAbi = project.findProperty("split-per-abi")?.toString() == "true"
+        val targetPlatforms = project.findProperty("target-platform")?.toString()
+        if (!splitPerAbi && !targetPlatforms.isNullOrBlank()) {
+            val abiMap = mapOf(
+                "android-arm" to "armeabi-v7a",
+                "android-arm64" to "arm64-v8a",
+                "android-x86" to "x86",
+                "android-x64" to "x86_64",
+            )
+            val abis = targetPlatforms.split(",").mapNotNull { abiMap[it.trim()] }.toSet()
+            if (abis.isNotEmpty()) {
+                ndk {
+                    abiFilters.clear()
+                    abiFilters.addAll(abis)
+                }
+            }
+        }
     }
 
     buildTypes {
@@ -36,6 +55,30 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+            ndk {
+                debugSymbolLevel = "NONE"
+            }
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // Kompres native .so di dalam APK (sangat memangkas ukuran APK distribusi langsung).
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += listOf(
+                "DebugProbesKt.bin",
+                "META-INF/*.version",
+                "META-INF/proguard/*",
+                "**/*.proto",
+            )
         }
     }
 

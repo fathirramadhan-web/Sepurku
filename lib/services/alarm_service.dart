@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Service terpusat untuk notifikasi pengingat, pengumuman suara (TTS + audio bawaan id-ID),
@@ -58,7 +57,23 @@ class AlarmService {
   Future<void> initialize() async {
     if (_initialized) return;
     try {
-      tz_data.initializeTimeZones();
+      if (!tz.timeZoneDatabase.isInitialized) {
+        // Daftarkan 3 zona waktu Indonesia tanpa mengemas basis data global timezone.
+        for (final zone in const [
+          ('Asia/Jakarta', 25200000, 'WIB'),
+          ('Asia/Makassar', 28800000, 'WITA'),
+          ('Asia/Jayapura', 32400000, 'WIT'),
+        ]) {
+          tz.timeZoneDatabase.add(
+            tz.Location(
+              zone.$1,
+              [tz.minTime],
+              [0],
+              [tz.TimeZone(zone.$2, isDst: false, abbreviation: zone.$3)],
+            ),
+          );
+        }
+      }
       tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
     } catch (_) {}
 

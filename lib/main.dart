@@ -1,10 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:sentry_flutter/sentry_flutter.dart';
 import 'app/main_shell.dart';
 import 'app/theme/sk_theme.dart';
 import 'core/tk_core.dart';
@@ -41,17 +42,62 @@ Future<void> main() async {
 
   final dsn = SupabaseService.instance.config.sentryDsn;
   if (dsn.isNotEmpty && dsn.startsWith('https://')) {
-    await SentryFlutter.init(
-      (options) {
-        options.dsn = dsn;
-        options.tracesSampleRate = 0.2;
-        options.sendDefaultPii = false;
-      },
-      appRunner: () => runApp(const SepurkuApp()),
-    );
-  } else {
-    runApp(const SepurkuApp());
+    _installSentryReporter(dsn);
   }
+  runApp(const SepurkuApp());
+}
+
+/// Reporter galat ringan ke endpoint Sentry HTTP tanpa SDK native/DEX besar.
+void _installSentryReporter(String dsn) {
+  final uri = Uri.tryParse(dsn);
+  final segments = uri?.pathSegments.where((s) => s.isNotEmpty).toList() ?? const [];
+  if (uri == null || uri.userInfo.isEmpty || segments.isEmpty) return;
+
+  final key = uri.userInfo.split(':').first;
+  final projectId = segments.last;
+  final prefix = segments.length > 1
+      ? '/${segments.sublist(0, segments.length - 1).join('/')}'
+      : '';
+  final endpoint = Uri(
+    scheme: uri.scheme,
+    host: uri.host,
+    port: uri.hasPort ? uri.port : null,
+    path: '$prefix/api/$projectId/store/',
+  );
+
+  void send(Object err, StackTrace? stack) {
+    unawaited(() async {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      try {
+        final req = await client.postUrl(endpoint);
+        req.headers.set('Content-Type', 'application/json');
+        req.headers.set('X-Sentry-Auth', 'Sentry sentry_version=7, sentry_key=$key');
+        req.write(jsonEncode({
+          'platform': 'dart',
+          'level': 'error',
+          'timestamp': DateTime.now().toUtc().toIso8601String(),
+          'message': err.toString(),
+          if (stack != null) 'extra': {'stacktrace': stack.toString()},
+        }));
+        await req.close().timeout(const Duration(seconds: 4));
+      } catch (_) {
+      } finally {
+        client.close(force: true);
+      }
+    }());
+  }
+
+  final prevFlutterError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    prevFlutterError?.call(details);
+    send(details.exception, details.stack);
+  };
+
+  final prevPlatformError = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (err, stack) {
+    send(err, stack);
+    return prevPlatformError?.call(err, stack) ?? false;
+  };
 }
 
 class SepurkuApp extends StatefulWidget {
